@@ -1,7 +1,63 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include "EarthGrid.h"
+#include "DigDug.h"
+#include "Direction.h"
 
-TEST_CASE("Initial TestCase Just for Cmake to compile")
-{
-    CHECK(1==1);
+TEST_CASE("Player starts on a tunnel") {
+    EarthGrid grid(10, 8);
+    DigDug d(3, 4);
+    d.PlaceOn(grid);
+    CHECK(grid.Get(3, 4) == Cell::Tunnel);
 }
+
+TEST_CASE("Move inside bounds digs tunnel") {
+    EarthGrid grid(10, 8);
+    DigDug d(1, 1);
+    d.PlaceOn(grid);
+
+    bool moved = d.TryMove(Direction::Right, grid);
+    CHECK(moved);
+    CHECK(d.X() == 2);
+    CHECK(d.Y() == 1);
+    CHECK(grid.Get(2, 1) == Cell::Tunnel);
+}
+
+TEST_CASE("Cannot move out of bounds (left & up)") {
+    EarthGrid grid(5, 5);
+    DigDug d(0, 0);
+    d.PlaceOn(grid);
+
+    CHECK_FALSE(d.TryMove(Direction::Left, grid));
+    CHECK_FALSE(d.TryMove(Direction::Up,   grid));
+    CHECK(d.X() == 0);
+    CHECK(d.Y() == 0);
+}
+
+TEST_CASE("Cannot move out of bounds (right & down)") {
+    EarthGrid grid(3, 2); // cols: 0..2, rows: 0..1
+    DigDug d(2, 1);
+    d.PlaceOn(grid);
+
+    CHECK_FALSE(d.TryMove(Direction::Right, grid));
+    CHECK_FALSE(d.TryMove(Direction::Down,  grid));
+    CHECK(d.X() == 2);
+    CHECK(d.Y() == 1);
+}
+
+TEST_CASE("Multiple moves create a continuous tunnel") {
+    EarthGrid grid(6, 4);
+    DigDug d(1, 1);
+    d.PlaceOn(grid);
+
+    d.TryMove(Direction::Right, grid); // (2,1)
+    d.TryMove(Direction::Right, grid); // (3,1)
+    d.TryMove(Direction::Down,  grid); // (3,2)
+
+    CHECK(grid.Get(1, 1) == Cell::Tunnel);
+    CHECK(grid.Get(2, 1) == Cell::Tunnel);
+    CHECK(grid.Get(3, 1) == Cell::Tunnel);
+    CHECK(grid.Get(3, 2) == Cell::Tunnel);
+}
+
+
