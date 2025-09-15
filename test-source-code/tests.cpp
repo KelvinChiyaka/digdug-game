@@ -3,6 +3,8 @@
 #include "EarthGrid.h"
 #include "DigDug.h"
 #include "Direction.h"
+#include "raylib.h"
+#include "GameConstants.h"
 
 TEST_CASE("Player starts on a tunnel") {
     EarthGrid grid(10, 8);
@@ -58,6 +60,28 @@ TEST_CASE("Multiple moves create a continuous tunnel") {
     CHECK(grid.Get(2, 1) == Cell::Tunnel);
     CHECK(grid.Get(3, 1) == Cell::Tunnel);
     CHECK(grid.Get(3, 2) == Cell::Tunnel);
+}
+
+TEST_CASE("Window opens with expected size and can draw a frame") {
+    // Suppress window output and hide window (for headless CI environments)
+    SetTraceLogLevel(LOG_NONE);
+    SetConfigFlags(FLAG_WINDOW_HIDDEN);
+
+    InitWindow(GameConstants::ScreenW, GameConstants::ScreenH, "Window Smoke Test");
+
+    // Verify window opened successfully
+    CHECK(IsWindowReady() == true);
+
+    // Verify size matches your constants
+    CHECK(GetScreenWidth()  == GameConstants::ScreenW);
+    CHECK(GetScreenHeight() == GameConstants::ScreenH);
+
+    // Draw a single frame (black)
+    BeginDrawing();
+    ClearBackground(BLACK);
+    EndDrawing();
+
+    CloseWindow();
 }
 
 
