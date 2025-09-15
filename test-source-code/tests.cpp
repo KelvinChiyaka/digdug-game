@@ -6,6 +6,15 @@
 #include "raylib.h"
 #include "GameConstants.h"
 
+TEST_CASE("EarthGrid initializes with correct dimensions and default cells") {
+    EarthGrid grid(5, 4);
+    for (int x = 0; x < 5; ++x) {
+        for (int y = 0; y < 4; ++y) {
+            CHECK(grid.Get(x, y) == Cell::Earth);
+        }
+    }
+}
+
 TEST_CASE("Player starts on a tunnel") {
     EarthGrid grid(10, 8);
     DigDug d(3, 4);
@@ -83,5 +92,7 @@ TEST_CASE("Window opens with expected size and can draw a frame") {
 
     CloseWindow();
 }
+
+
 
 
