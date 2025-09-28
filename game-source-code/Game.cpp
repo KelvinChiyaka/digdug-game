@@ -1,19 +1,20 @@
 #include "Game.h"
 #include "Direction.h"
-#include "raylib.h"
+#include "ChaserMonster.h"
+#include "raylib-cpp.hpp"
+
 #include <string>
 #include <array>
 
-// Helper: try common relative paths so it works from project root *and* build/
+// --- path helpers to find resources no matter where you run from ---
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
         std::string p = std::string(root) + "/" + filename;
         if (FileExists(p.c_str())) return p;
     }
-    return {}; // not found
+    return {};
 }
-
 static Texture2D TryLoadTexture(const char* name, bool& outOk) {
     outOk = false;
     std::string p = FindInResources(name);
@@ -21,7 +22,7 @@ static Texture2D TryLoadTexture(const char* name, bool& outOk) {
         Texture2D t = LoadTexture(p.c_str());
         if (t.id != 0) { outOk = true; return t; }
     }
-    return Texture2D{}; // zero-initialized (invalid)
+    return Texture2D{};
 }
 
 Game::Game()
@@ -30,16 +31,29 @@ Game::Game()
   m_state(ScreenState::Splash)
 {
     m_player.PlaceOn(m_grid);
-    m_input.SetRepeatRate(8.0f);    // 8 moves / second when holding key
+    m_input.SetRepeatRate(8.0f);
 
-    // --- LOAD TEXTURES (from resources folder) ---
+    // load textures
     m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
+    if (m_hasEarthTexture) SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
 
-    // Quick proof that “multiple monsters” textures load
-    // (later we’ll replace with your Monster class/AI)
-    m_monsters = { {3,3}, {12,5}, {20,10} };
+    // --- Spawn monsters (polymorphic) ---
+    // Guarantee at least one in the SAME tunnel as the player: dig adjacent and place there.
+    int sx = m_player.X() + 1;
+    int sy = m_player.Y();
+    if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
+    if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(sx, sy, 2.5f));
+
+    // A couple more elsewhere (ensure they start on tunnels)
+    int mx1 = GameConstants::Columns - 4, my1 = 3;
+    int mx2 = 4, my2 = GameConstants::Rows - 5;
+    if (m_grid.InBounds(mx1,my1)) m_grid.Dig(mx1,my1);
+    if (m_grid.InBounds(mx2,my2)) m_grid.Dig(mx2,my2);
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 2.0f));
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 1.8f));
 }
 
 Game::~Game() {
@@ -53,7 +67,14 @@ void Game::Update() {
         if (m_input.HandleSplashInput()) m_state = ScreenState::Playing;
         return;
     }
-    m_input.UpdateAndMove(m_player, m_grid); // handle input and move player
+    // player movement + digging
+    m_input.UpdateAndMove(m_player, m_grid);
+
+    // monsters chase the player through tunnels
+    float dt = GetFrameTime();
+    for (auto& m : m_monsters) {
+        m->Update(m_grid, m_player.X(), m_player.Y(), dt); // polymorphic call
+    }
 }
 
 void Game::Draw() const {
@@ -65,29 +86,21 @@ void Game::Draw() const {
 }
 
 void Game::DrawSplash() const {
-    const int titleSize = 42;
-    DrawText("DIG DUG - SECOND SUBMISSION (textures)", 40, 60, titleSize, RAYWHITE);
+    const int titleSize = 38;
+    DrawText("DIG DUG - Chase AI (basic)", 40, 60, titleSize, RAYWHITE);
+    DrawText("Press ENTER/SPACE to start", 60, 240, 20, RAYWHITE);
 
-    DrawText("Press ENTER/SPACE to start the game", 60, 240, 20, RAYWHITE);
-
-    // Show the player texture preview if loaded
-    const int t  = GameConstants::Tile;
-    const int px = 40, py = 320;
-    if (m_hasPlayerTexture) {
-        Rectangle src{0, 0, (float)m_playerTexture.width, (float)m_playerTexture.height};
-        Rectangle dst{(float)px, (float)py, (float)(t*2), (float)(t*2)};
-        DrawTexturePro(m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
-        DrawText("Player texture OK", px + t*2 + 12, py + t/2, 20, GREEN);
-    } else {
-        DrawCircle(px + t, py + t, (float)t * 0.9f, SKYBLUE);
-        DrawText("Player texture MISSING", px + t*2 + 12, py + t/2, 20, RED);
-    }
+    // Show texture status
+    int y = 300;
+    DrawText(m_hasPlayerTexture ? "Player texture OK" : "Player texture MISSING", 60, y, 18, m_hasPlayerTexture ? GREEN : RED); y += 24;
+    DrawText(m_hasEarthTexture  ? "Earth texture OK"  : "Earth texture MISSING",  60, y, 18, m_hasEarthTexture  ? GREEN : RED); y += 24;
+    DrawText(m_hasRedTexture    ? "Monster texture OK": "Monster texture MISSING",60, y, 18, m_hasRedTexture    ? GREEN : RED);
 }
 
 void Game::DrawWorld() const {
     DrawGrid();
     DrawPlayer();
-    DrawMonsters(); // NEW
+    DrawMonsters();
 }
 
 void Game::DrawGrid() const {
@@ -111,12 +124,11 @@ void Game::DrawGrid() const {
 
         if (m_grid.Get(x, y) == Cell::Earth) {
             if (m_hasEarthTexture) {
-                // Source rectangle picks the matching piece of the big earth image
                 Rectangle src{
-                    px * sxPerPx,            // left in source image
-                    py * syPerPx,            // top in source image
-                    t  * sxPerPx,            // width  in source image
-                    t  * syPerPx             // height in source image
+                    px * sxPerPx,
+                    py * syPerPx,
+                    t  * sxPerPx,
+                    t  * syPerPx
                 };
                 Rectangle dst{ (float)px, (float)py, (float)t, (float)t };
                 DrawTexturePro(m_earthTexture, src, dst, {0,0}, 0.0f, WHITE);
@@ -133,7 +145,6 @@ void Game::DrawPlayer() const {
     const int t  = GameConstants::Tile;
     const int px = m_player.X() * t;
     const int py = m_player.Y() * t;
-
     if (m_hasPlayerTexture) {
         Rectangle src{0, 0, (float)m_playerTexture.width, (float)m_playerTexture.height};
         Rectangle dst{(float)px, (float)py, (float)t, (float)t};
@@ -144,11 +155,16 @@ void Game::DrawPlayer() const {
 }
 
 void Game::DrawMonsters() const {
-    if (!m_hasRedTexture) return;
     const int t = GameConstants::Tile;
-    for (auto [mx, my] : m_monsters) {
-        Rectangle src{0, 0, (float)m_redMonsterTexture.width, (float)m_redMonsterTexture.height};
-        Rectangle dst{(float)(mx * t), (float)(my * t), (float)t, (float)t};
-        DrawTexturePro(m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
+    for (const auto& m : m_monsters) {
+        const int px = m->X() * t;
+        const int py = m->Y() * t;
+        if (m_hasRedTexture) {
+            Rectangle src{0, 0, (float)m_redMonsterTexture.width, (float)m_redMonsterTexture.height};
+            Rectangle dst{(float)px, (float)py, (float)t, (float)t};
+            DrawTexturePro(m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
+        } else {
+            DrawRectangle(px, py, t, t, RED);
+        }
     }
 }
