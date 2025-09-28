@@ -1,29 +1,52 @@
 #include "Game.h"
-#include "Direction.h" 
+#include "Direction.h"
 #include "raylib.h"
+#include <string>
+#include <array>
+
+// Helper: try common relative paths so it works from project root *and* build/
+static std::string FindInResources(const char* filename) {
+    const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
+    for (auto root : roots) {
+        std::string p = std::string(root) + "/" + filename;
+        if (FileExists(p.c_str())) return p;
+    }
+    return {}; // not found
+}
+
+static Texture2D TryLoadTexture(const char* name, bool& outOk) {
+    outOk = false;
+    std::string p = FindInResources(name);
+    if (!p.empty()) {
+        Texture2D t = LoadTexture(p.c_str());
+        if (t.id != 0) { outOk = true; return t; }
+    }
+    return Texture2D{}; // zero-initialized (invalid)
+}
 
 Game::Game()
 : m_grid(GameConstants::Columns, GameConstants::Rows),
   m_player(GameConstants::Columns / 2, GameConstants::Rows / 2),
-  m_state(ScreenState::Splash) {
-
+  m_state(ScreenState::Splash)
+{
     m_player.PlaceOn(m_grid);
 
-    
     m_input.SetRepeatRate(8.0f);    // 8 moves / second when holding key
 
-    
-    if (FileExists("assets/digdug.png")) {  // Try to load player texture
-        m_playerTexture = LoadTexture("assets/digdug.png");
-        m_hasTexture = m_playerTexture.id != 0;
-    }
+    // --- LOAD TEXTURES (from resources folder) ---
+    m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
+    m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
+    m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
+
+    // Quick proof that “multiple monsters” textures load
+    // (later we’ll replace with your Monster class/AI)
+    m_monsters = { {3,3}, {12,5}, {20,10} };
 }
 
 Game::~Game() {
-    if (m_hasTexture) {
-        UnloadTexture(m_playerTexture);
-        m_hasTexture = false;
-    }
+    if (m_hasPlayerTexture)   { UnloadTexture(m_playerTexture);     m_hasPlayerTexture = false; }
+    if (m_hasEarthTexture)    { UnloadTexture(m_earthTexture);      m_hasEarthTexture  = false; }
+    if (m_hasRedTexture)      { UnloadTexture(m_redMonsterTexture); m_hasRedTexture    = false; }
 }
 
 void Game::Update() {
@@ -31,7 +54,6 @@ void Game::Update() {
         if (m_input.HandleSplashInput()) m_state = ScreenState::Playing;
         return;
     }
-    
     m_input.UpdateAndMove(m_player, m_grid); // handle input and move player
 }
 
@@ -44,41 +66,29 @@ void Game::Draw() const {
 }
 
 void Game::DrawSplash() const {
-    // title and instructions
     const int titleSize = 42;
-    DrawText("DIG DUG - FIRST SUBMISSION", 40, 60, titleSize, RAYWHITE);
+    DrawText("DIG DUG - SECOND SUBMISSION (textures)", 40, 60, titleSize, RAYWHITE);
 
-    DrawText("Controls:", 40, 140, 24, RAYWHITE);
-    DrawText("Press respective arrows to move dig-dug in the wanted direction", 60, 180, 20, RAYWHITE);
-    DrawText("Hold Arrow to move continuously in that direction", 60, 210, 20, GRAY);
     DrawText("Press ENTER/SPACE to start the game", 60, 240, 20, RAYWHITE);
-    DrawText("Press ESC to Quit", 60, 270, 20, RAYWHITE);
 
-    // player sprite or circle
-    const int t = GameConstants::Tile;
-    const int px = 40;
-    const int py = 320;
-    if (m_hasTexture) {
+    // Show the player texture preview if loaded
+    const int t  = GameConstants::Tile;
+    const int px = 40, py = 320;
+    if (m_hasPlayerTexture) {
         Rectangle src{0, 0, (float)m_playerTexture.width, (float)m_playerTexture.height};
         Rectangle dst{(float)px, (float)py, (float)(t*2), (float)(t*2)};
-        Vector2   origin{0, 0};
-        DrawTexturePro(m_playerTexture, src, dst, origin, 0.0f, WHITE);
-        DrawText("Player", px + t*2 + 12, py + t/2, 20, RAYWHITE);
+        DrawTexturePro(m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
+        DrawText("Player texture OK", px + t*2 + 12, py + t/2, 20, GREEN);
     } else {
         DrawCircle(px + t, py + t, (float)t * 0.9f, SKYBLUE);
-        DrawText("Player", px + t*2 + 12, py + t/2, 20, RAYWHITE);
-    }
-
-    // blinking "Press Enter" message
-    const double tsec = GetTime();
-    if (((int)(tsec * 2)) % 2 == 0) {
-        DrawText("Press ENTER/SPACE to start", 40, py + t*2 + 40, 22, YELLOW);
+        DrawText("Player texture MISSING", px + t*2 + 12, py + t/2, 20, RED);
     }
 }
 
 void Game::DrawWorld() const {
     DrawGrid();
     DrawPlayer();
+    DrawMonsters(); // NEW
 }
 
 void Game::DrawGrid() const {
@@ -92,26 +102,40 @@ void Game::DrawGrid() const {
         const int px = x * t;
         const int py = y * t;
 
-        Color c = (m_grid.Get(x, y) == Cell::Earth)
-                    ? Color{139, 69, 19, 255}
-                    : Color{222, 184, 135, 255};
-        DrawRectangle(px, py, t, t, c);
+        if (m_grid.Get(x, y) == Cell::Earth) {
+            if (m_hasEarthTexture) {
+                Rectangle src{0, 0, (float)m_earthTexture.width, (float)m_earthTexture.height};
+                Rectangle dst{(float)px, (float)py, (float)t, (float)t};
+                DrawTexturePro(m_earthTexture, src, dst, {0,0}, 0.0f, WHITE);
+            } else {
+                DrawRectangle(px, py, t, t, Color{139,69,19,255}); // brown fallback
+            }
+        } else {
+            DrawRectangle(px, py, t, t, Color{222,184,135,255});   // tunnel fallback
+        }
     }
 }
 
 void Game::DrawPlayer() const {
-    const int t = GameConstants::Tile;
+    const int t  = GameConstants::Tile;
     const int px = m_player.X() * t;
     const int py = m_player.Y() * t;
 
-    if (m_hasTexture) {
+    if (m_hasPlayerTexture) {
         Rectangle src{0, 0, (float)m_playerTexture.width, (float)m_playerTexture.height};
         Rectangle dst{(float)px, (float)py, (float)t, (float)t};
-        Vector2   origin{0, 0};
-        DrawTexturePro(m_playerTexture, src, dst, origin, 0.0f, WHITE);
+        DrawTexturePro(m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
     } else {
-        
-        Vector2 center{ px + t * 0.5f, py + t * 0.5f };     //// fallback: simple circle
-        DrawCircleV(center, (float)t * 0.4f, SKYBLUE);
+        DrawCircle(px + t/2, py + t/2, (float)t * 0.4f, SKYBLUE);
+    }
+}
+
+void Game::DrawMonsters() const {
+    if (!m_hasRedTexture) return;
+    const int t = GameConstants::Tile;
+    for (auto [mx, my] : m_monsters) {
+        Rectangle src{0, 0, (float)m_redMonsterTexture.width, (float)m_redMonsterTexture.height};
+        Rectangle dst{(float)(mx * t), (float)(my * t), (float)t, (float)t};
+        DrawTexturePro(m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
     }
 }
