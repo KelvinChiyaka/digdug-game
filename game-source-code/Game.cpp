@@ -30,7 +30,6 @@ Game::Game()
   m_state(ScreenState::Splash)
 {
     m_player.PlaceOn(m_grid);
-
     m_input.SetRepeatRate(8.0f);    // 8 moves / second when holding key
 
     // --- LOAD TEXTURES (from resources folder) ---
