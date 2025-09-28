@@ -1,5 +1,5 @@
 #include "InputHandler.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 
 bool InputHandler::HandleSplashInput() {
     return IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE);

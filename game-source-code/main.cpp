@@ -1,6 +1,6 @@
 #include "Game.h"
 #include "GameConstants.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 
 int main() {
     InitWindow(GameConstants::ScreenW, GameConstants::ScreenH, "Dig Dug");

@@ -87,7 +87,7 @@ void Game::Draw() const {
 
 void Game::DrawSplash() const {
     const int titleSize = 38;
-    DrawText("DIG DUG - Chase AI (basic)", 40, 60, titleSize, RAYWHITE);
+    DrawText("DIG DUG - Second Submission", 40, 60, titleSize, RAYWHITE);
     DrawText("Press ENTER/SPACE to start", 60, 240, 20, RAYWHITE);
 
     // Show texture status
