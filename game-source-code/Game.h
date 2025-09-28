@@ -5,13 +5,16 @@
 #include "DigDug.h"
 #include "InputHandler.h"
 #include "GameConstants.h"
-#include "Monster.h"      // NEW
+#include "Monster.h"
 #include "raylib-cpp.hpp"
+#include "Projectile.h"
 
 #include <vector>
-#include <memory>         // NEW
+#include <memory>
 
-enum class ScreenState { Splash, Playing };
+/** @brief Main game logic and state manager for Dig Dug. */
+enum class ScreenState { Splash, Playing, GameOver };
+enum class GameResult   { None, Won, Lost };
 
 class Game {
 public:
@@ -20,6 +23,9 @@ public:
 
     void Update();
     void Draw() const;
+
+    Game(const Game&) = delete;              
+    Game& operator=(const Game&) = delete;
 
 private:
     void DrawSplash() const;
@@ -31,6 +37,7 @@ private:
     EarthGrid   m_grid;
     DigDug      m_player;
     ScreenState m_state;
+    GameResult  m_result = GameResult::None;
     InputHandler m_input;
 
     // Textures
@@ -40,6 +47,10 @@ private:
 
     // Polymorphic enemies
     std::vector<std::unique_ptr<Monster>> m_monsters;
+
+    // Shooting
+    Projectile m_bullet;
+    void ResetRound();
 };
 
 #endif /* GAME */

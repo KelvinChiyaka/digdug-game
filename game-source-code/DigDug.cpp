@@ -7,22 +7,24 @@ DigDug::DigDug(int startX, int startY)
 int DigDug::X() const { return m_x; }
 int DigDug::Y() const { return m_y; }
 
+Direction DigDug::Facing() const {   // <-- NEW, matches the header
+    return m_facing;
+}
+
 void DigDug::PlaceOn(EarthGrid& grid) {
     if (grid.InBounds(m_x, m_y)) {
         grid.Dig(m_x, m_y);
     }
 }
 
-bool DigDug::TryMove(Direction dir, EarthGrid& grid) 
-    
-{
+bool DigDug::TryMove(Direction dir, EarthGrid& grid) {
     m_facing = dir;
 
-    int dx, dy;
+    int dx = 0, dy = 0;
     directionToDelta(dir, dx, dy);
 
-    int nx = m_x + dx;
-    int ny = m_y + dy;
+    const int nx = m_x + dx;
+    const int ny = m_y + dy;
 
     if (!grid.InBounds(nx, ny)) return false;
 

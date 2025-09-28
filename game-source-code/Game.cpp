@@ -1,12 +1,10 @@
 #include "Game.h"
 #include "Direction.h"
-#include "ChaserMonster.h"
+#include "ChaserMonster.h"   
 #include "raylib-cpp.hpp"
-
 #include <string>
 #include <array>
 
-// --- path helpers to find resources no matter where you run from ---
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -33,21 +31,16 @@ Game::Game()
     m_player.PlaceOn(m_grid);
     m_input.SetRepeatRate(8.0f);
 
-    // load textures
     m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
     if (m_hasEarthTexture) SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
 
-    // --- Spawn monsters (polymorphic) ---
-    // Guarantee at least one in the SAME tunnel as the player: dig adjacent and place there.
-    int sx = m_player.X() + 1;
-    int sy = m_player.Y();
+    int sx = m_player.X() + 1, sy = m_player.Y();
     if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
     if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(sx, sy, 2.5f));
 
-    // A couple more elsewhere (ensure they start on tunnels)
     int mx1 = GameConstants::Columns - 4, my1 = 3;
     int mx2 = 4, my2 = GameConstants::Rows - 5;
     if (m_grid.InBounds(mx1,my1)) m_grid.Dig(mx1,my1);
@@ -67,13 +60,42 @@ void Game::Update() {
         if (m_input.HandleSplashInput()) m_state = ScreenState::Playing;
         return;
     }
-    // player movement + digging
+
+    // ---- PLAYING ----
     m_input.UpdateAndMove(m_player, m_grid);
 
-    // monsters chase the player through tunnels
+    // Fire with 'F' (one bullet at a time)
+    if (!m_bullet.active && IsKeyPressed(KEY_F)) {
+        m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
+    }
+
     float dt = GetFrameTime();
+
+    if (m_bullet.active)  m_bullet.Update(m_grid, dt);
+    for (auto& m : m_monsters) m->Update(m_grid, m_player.X(), m_player.Y(), dt);
+
+    // a) player vs monsters -> LOSE
     for (auto& m : m_monsters) {
-        m->Update(m_grid, m_player.X(), m_player.Y(), dt); // polymorphic call
+        if (m->X() == m_player.X() && m->Y() == m_player.Y()) {
+            m_state  = ScreenState::GameOver;
+            m_result = GameResult::Lost;
+            return;
+        }
+    }
+
+    if (m_bullet.active) {
+        for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+            if (m_monsters[i]->X() == m_bullet.x && m_monsters[i]->Y() == m_bullet.y) {
+                m_monsters.erase(m_monsters.begin() + (long)i);
+                m_bullet.active = false;
+                break;
+            }
+        }
+    }
+
+    if (m_monsters.empty()) {
+        m_state  = ScreenState::GameOver;
+        m_result = GameResult::Won;
     }
 }
 
@@ -81,7 +103,9 @@ void Game::Draw() const {
     BeginDrawing();
     ClearBackground(BLACK);
     if (m_state == ScreenState::Splash) DrawSplash();
-    else DrawWorld();
+    else {
+        DrawWorld();
+    }
     EndDrawing();
 }
 
@@ -89,9 +113,9 @@ void Game::DrawSplash() const {
     const int titleSize = 38;
     DrawText("DIG DUG - Second Submission", 40, 60, titleSize, RAYWHITE);
     DrawText("Press ENTER/SPACE to start", 60, 240, 20, RAYWHITE);
+    DrawText("Move: Arrows   Fire: F   Restart: R", 60, 270, 20, RAYWHITE);
 
-    // Show texture status
-    int y = 300;
+    int y = 320;
     DrawText(m_hasPlayerTexture ? "Player texture OK" : "Player texture MISSING", 60, y, 18, m_hasPlayerTexture ? GREEN : RED); y += 24;
     DrawText(m_hasEarthTexture  ? "Earth texture OK"  : "Earth texture MISSING",  60, y, 18, m_hasEarthTexture  ? GREEN : RED); y += 24;
     DrawText(m_hasRedTexture    ? "Monster texture OK": "Monster texture MISSING",60, y, 18, m_hasRedTexture    ? GREEN : RED);
@@ -112,7 +136,7 @@ void Game::DrawGrid() const {
     const float gridW = cols * (float)t;
     const float gridH = rows * (float)t;
 
-    // Map grid pixels -> earth.png pixels (so the whole image covers the whole grid once)
+    // map grid pixels -> earth.png pixels so the whole image covers the grid once
     const float sxPerPx = m_hasEarthTexture ? (m_earthTexture.width  / gridW) : 1.0f;
     const float syPerPx = m_hasEarthTexture ? (m_earthTexture.height / gridH) : 1.0f;
 
@@ -124,19 +148,14 @@ void Game::DrawGrid() const {
 
         if (m_grid.Get(x, y) == Cell::Earth) {
             if (m_hasEarthTexture) {
-                Rectangle src{
-                    px * sxPerPx,
-                    py * syPerPx,
-                    t  * sxPerPx,
-                    t  * syPerPx
-                };
+                Rectangle src{ px * sxPerPx, py * syPerPx, t * sxPerPx, t * syPerPx };
                 Rectangle dst{ (float)px, (float)py, (float)t, (float)t };
                 DrawTexturePro(m_earthTexture, src, dst, {0,0}, 0.0f, WHITE);
             } else {
                 DrawRectangle(px, py, t, t, Color{139,69,19,255});
             }
         } else {
-            DrawRectangle(px, py, t, t, Color{222,184,135,255}); // tunnel
+            DrawRectangle(px, py, t, t, Color{222,184,135,255});
         }
     }
 }
@@ -168,3 +187,31 @@ void Game::DrawMonsters() const {
         }
     }
 }
+
+
+
+void Game::ResetRound() {
+    // Reset high-level state
+    m_state  = ScreenState::Playing;
+    m_result = GameResult::None;
+    m_input.ResetHold();
+    m_grid = EarthGrid(GameConstants::Columns, GameConstants::Rows);
+
+    // Place player back at a sensible start (adjust to your real start position)
+    DigDug freshPlayer(GameConstants::Columns / 2, 0);
+    m_player = freshPlayer;
+
+    // Make sure where the player stands is a tunnel
+    m_grid.Dig(m_player.X(), m_player.Y());
+    m_monsters.clear();
+
+    {
+        int mx = std::min(GameConstants::Columns - 1, m_player.X() + 1);
+        int my = m_player.Y();
+        m_grid.Dig(mx, my);
+        m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx, my));
+    }
+
+    m_bullet.active = false;
+}
+

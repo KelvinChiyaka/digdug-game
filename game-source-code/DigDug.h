@@ -12,6 +12,9 @@ public:
     int X() const;
     int Y() const;
 
+    /// Read the direction the player last moved/aims in.
+    Direction Facing() const;            // <-- NEW
+
     /// Call once after constructing to dig the starting tile.
     void PlaceOn(EarthGrid& grid);
 
