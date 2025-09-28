@@ -96,22 +96,36 @@ void Game::DrawGrid() const {
     const int rows = m_grid.Rows();
     const int t    = GameConstants::Tile;
 
+    // Size of grid in pixels
+    const float gridW = cols * (float)t;
+    const float gridH = rows * (float)t;
+
+    // Map grid pixels -> earth.png pixels (so the whole image covers the whole grid once)
+    const float sxPerPx = m_hasEarthTexture ? (m_earthTexture.width  / gridW) : 1.0f;
+    const float syPerPx = m_hasEarthTexture ? (m_earthTexture.height / gridH) : 1.0f;
+
     for (std::size_t i = 0; i < m_grid.Count(); ++i) {
-        int x = (int)(i % cols);
-        int y = (int)(i / cols);
-        const int px = x * t;
-        const int py = y * t;
+        int x  = (int)(i % cols);
+        int y  = (int)(i / cols);
+        int px = x * t;
+        int py = y * t;
 
         if (m_grid.Get(x, y) == Cell::Earth) {
             if (m_hasEarthTexture) {
-                Rectangle src{0, 0, (float)m_earthTexture.width, (float)m_earthTexture.height};
-                Rectangle dst{(float)px, (float)py, (float)t, (float)t};
+                // Source rectangle picks the matching piece of the big earth image
+                Rectangle src{
+                    px * sxPerPx,            // left in source image
+                    py * syPerPx,            // top in source image
+                    t  * sxPerPx,            // width  in source image
+                    t  * syPerPx             // height in source image
+                };
+                Rectangle dst{ (float)px, (float)py, (float)t, (float)t };
                 DrawTexturePro(m_earthTexture, src, dst, {0,0}, 0.0f, WHITE);
             } else {
-                DrawRectangle(px, py, t, t, Color{139,69,19,255}); // brown fallback
+                DrawRectangle(px, py, t, t, Color{139,69,19,255});
             }
         } else {
-            DrawRectangle(px, py, t, t, Color{222,184,135,255});   // tunnel fallback
+            DrawRectangle(px, py, t, t, Color{222,184,135,255}); // tunnel
         }
     }
 }
