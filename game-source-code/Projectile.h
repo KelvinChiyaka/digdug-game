@@ -1,50 +1,65 @@
-#ifndef PROJECTILE
-#define PROJECTILE
-
-#ifndef PROJECTILE_H
-#define PROJECTILE_H
-
-#include "Direction.h"
+#pragma once
 #include "EarthGrid.h"
+#include "Direction.h"
 
-class Projectile {
-public:
-    // Speed in tiles per second
-    float speed = 10.0f;
+struct Projectile
+{
+    float     speed  = 12.0f;     // tiles per second
+    bool      active = false;
 
-    // Is the projectile alive?
-    bool active = false;
-
-    // Current tile
-    int x = 0, y = 0;
+    
+    int       x = 0,  y = 0;
+    int       lastX = -1, lastY = -1;
     Direction dir = Direction::Right;
+    float     acc = 0.0f;         // tiles of progress accumulated
 
-    // Start from (sx,sy) heading 'd'
-    inline void Fire(int sx, int sy, Direction d) {
-        x = sx; y = sy; dir = d; active = true;
-        _accum = 0.0f;
-    }
+    void Fire(int sx, int sy, Direction d)
+    {
+        dir = d;
+        acc = 0.0f;
+        active = true;
+        lastX = lastY = -1;
 
-    // Move through tunnels; die when hitting earth or leaving bounds.
-    inline void Update(EarthGrid& grid, float dt) {
-        if (!active) return;
-        _accum += dt * speed;
-        while (active && _accum >= 1.0f) {
-            _accum -= 1.0f;
-            int dx, dy;
-            directionToDelta(dir, dx, dy);
-            int nx = x + dx;
-            int ny = y + dy;
-            if (!grid.InBounds(nx, ny)) { active = false; break; }
-            if (grid.Get(nx, ny) != Cell::Tunnel) { active = false; break; }
-            x = nx; y = ny;
+        switch (dir) {
+            case Direction::Up:    x = sx;   y = sy - 1; break;
+            case Direction::Down:  x = sx;   y = sy + 1; break;
+            case Direction::Left:  x = sx - 1; y = sy;   break;
+            case Direction::Right: x = sx + 1; y = sy;   break;
         }
     }
 
-private:
-    float _accum = 0.0f; // tile step accumulator
+    // Returns true while still active
+    bool Update(EarthGrid& grid, float dt)
+    {
+        if (!active) return false;
+
+        acc += speed * dt;
+
+        int dx = 0, dy = 0;
+        switch (dir) {
+            case Direction::Up:    dy = -1; break;
+            case Direction::Down:  dy =  1; break;
+            case Direction::Left:  dx = -1; break;
+            case Direction::Right: dx =  1; break;
+        }
+
+        while (acc >= 1.0f) {
+            acc -= 1.0f;
+
+            // Stop at bounds
+            if (x < 0 || y < 0 || x >= grid.Columns() || y >= grid.Rows()) {
+                active = false;
+                break;
+            }
+
+            // Carve the tile we just reached
+            grid.Dig(x, y);
+            lastX = x; lastY = y;
+
+            // Advance tip to next tile
+            x += dx; y += dy;
+        }
+
+        return active;
+    }
 };
-#endif /* PROJECTILE_H */
-
-
-#endif /* PROJECTILE */
