@@ -58,57 +58,66 @@ Game::~Game() {
 
 void Game::Update() {
     const float dt = GetFrameTime();
-    
-   if (m_state == ScreenState::Splash) {
+
+    // --- Splash screen ---
+    if (m_state == ScreenState::Splash) {
         if (m_input.HandleSplashInput()) {
-            ResetRound();         
+            ResetRound();                // start a fresh round
         }
-        return;                   
+        return;
     }
 
-     if (m_state == ScreenState::GameOver) {
+    // --- Game over screen ---
+    if (m_state == ScreenState::GameOver) {
         if (IsKeyPressed(KEY_R)) {
-            ResetRound();          
+            ResetRound();
         }
-        return;                  
+        return;
     }
 
-    // ---- PLAYING ----
     m_input.UpdateAndMove(m_player, m_grid);
 
-    // Fire with 'F' (one bullet at a time)
+    // Fire harpoon
     if (!m_bullet.active && IsKeyPressed(KEY_F)) {
         m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
     }
 
 
-    if (m_bullet.active)  m_bullet.Update(m_grid, dt);
-    for (auto& m : m_monsters) m->Update(m_grid, m_player.X(), m_player.Y(), dt);
-
-    // a) player vs monsters -> LOSE
-    for (auto& m : m_monsters) {
-        if (m->X() == m_player.X() && m->Y() == m_player.Y()) {
-            m_state  = ScreenState::GameOver;
-            m_result = GameResult::Lost;
-            return;
-        }
-    }
-
     if (m_bullet.active) {
-        for (std::size_t i = 0; i < m_monsters.size(); ++i) {
-            if (m_monsters[i]->X() == m_bullet.x && m_monsters[i]->Y() == m_bullet.y) {
-                m_monsters.erase(m_monsters.begin() + (long)i);
-                m_bullet.active = false;
-                break;
+        m_bullet.Update(m_grid, dt);
+
+        if (m_bullet.active && m_bullet.lastX >= 0) {
+            for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+                if (m_monsters[i]->X() == m_bullet.lastX &&
+                    m_monsters[i]->Y() == m_bullet.lastY) {
+                    // Hit a monster: remove it and stop the harpoon
+                    m_monsters.erase(m_monsters.begin() + i);
+                    m_bullet.active = false;
+                    break;
+                }
+            }
+            // Win condition
+            if (m_monsters.empty()) {
+                m_state  = ScreenState::GameOver;
+                m_result = GameResult::Won;
+                return;
             }
         }
     }
 
-    if (m_monsters.empty()) {
-        m_state  = ScreenState::GameOver;
-        m_result = GameResult::Won;
+    // Update monsters, then check collision with player (lose condition)
+    for (auto& m : m_monsters)
+        m->Update(m_grid, m_player.X(), m_player.Y(), dt);
+
+    for (const auto& m : m_monsters) {
+        if (m->X() == m_player.X() && m->Y() == m_player.Y()) {
+            m_state  = ScreenState::GameOver;
+            m_result = GameResult::Lost;
+            break;
+        }
     }
 }
+
 
 void Game::Draw() const {
     BeginDrawing();
@@ -149,7 +158,7 @@ void Game::DrawGrid() const {
     const float gridW = cols * (float)t;
     const float gridH = rows * (float)t;
 
-    // map grid pixels -> earth.png pixels so the whole image covers the grid once
+
     const float sxPerPx = m_hasEarthTexture ? (m_earthTexture.width  / gridW) : 1.0f;
     const float syPerPx = m_hasEarthTexture ? (m_earthTexture.height / gridH) : 1.0f;
 
@@ -201,13 +210,18 @@ void Game::DrawMonsters() const {
     }
 }
 
-void Game::DrawBullet() const {
-    if (!m_bullet.active) return;
-    const int t = GameConstants::Tile;
-    const int px = m_bullet.x * t;
-    const int py = m_bullet.y * t;
-    // small square in the tile center
-    DrawRectangle(px + t/4, py + t/4, t/2, t/2, YELLOW);
+void Game::DrawBullet() const
+{
+    if (!m_bullet.active || m_bullet.lastX < 0) return;
+
+    const int t = GameConstants::Tile; // your tile size in pixels
+
+    Vector2 a{ m_player.X()*t + t*0.5f, m_player.Y()*t + t*0.5f };
+    Vector2 b{ m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
+
+    DrawLineEx(a, b, t * 0.25f, YELLOW);
+    // tip
+    DrawCircleV(b, t * 0.15f, GOLD);
 }
 
 void Game::DrawGameOver() const {
@@ -261,7 +275,6 @@ void Game::ResetRound()
     } while (std::abs(mx - playerX) < 3); // keep >= 3 tiles away
     addMonster(mx, row);
 
-    // -- Optional: spawn one or two extra monsters elsewhere (dig a spot if needed)
     for (int i = 0; i < 2; ++i) {
         int rx = GetRandomValue(1, m_grid.Columns() - 2);
         int ry = GetRandomValue(2, m_grid.Rows()   - 6);
