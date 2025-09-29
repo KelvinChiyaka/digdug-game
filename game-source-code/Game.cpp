@@ -5,6 +5,7 @@
 #include <string>
 #include <array>
 #include <algorithm>
+#include <cmath>
 
 // Digs a horizontal line on row y from x0..x1 (inclusive)
 static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
@@ -56,6 +57,8 @@ Game::Game()
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
     if (m_hasEarthTexture) SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
+    if (m_hasRedTexture) SetTextureFilter(m_redMonsterTexture, TEXTURE_FILTER_POINT);
+
 
     // spawn monsters (ensure one shares the player's tunnel)
     int sx = m_player.X() + 1, sy = m_player.Y();
@@ -148,6 +151,7 @@ void Game::Update() {
                     if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
                         // Begin inflation session player locks, hose stays connected.
                         mon->BeginInflation();
+                        m_inflateStartTime = GetTime();
                         m_isInflating  = true;
                         m_inflatingIdx = static_cast<int>(i);
                         // Keep the tip pinned to the monster
@@ -255,18 +259,39 @@ void Game::DrawPlayer() const {
 
 void Game::DrawMonsters() const {
     const int t = GameConstants::Tile;
-    for (const auto& m : m_monsters) {
-        if (m->IsDead()) continue;
-        const int px = m->X() * t;
-        const int py = m->Y() * t;
-        if (m_hasRedTexture) {
-            Rectangle src{0, 0, (float)m_redMonsterTexture.width, (float)m_redMonsterTexture.height};
-            Rectangle dst{(float)px, (float)py, (float)t, (float)t};
-            DrawTexturePro(m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
-        } else {
-            DrawRectangle(px, py, t, t, RED);
-        }
+for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+    const auto& mon = m_monsters[i];
+    if (mon->IsDead()) continue;
+
+    const int px = mon->X() * t;
+    const int py = mon->Y() * t;
+
+    // Compute scale: normal 1.0 → bigger as it inflates
+    float scale = 1.0f;
+    if (m_isInflating && (int)i == m_inflatingIdx) {
+        double elapsed = GetTime() - m_inflateStartTime;
+        float p = (float)(elapsed / m_timeToPopVis);
+        if (p < 0.0f) p = 0.0f; if (p > 1.0f) p = 1.0f;
+        // ease a bit and add a tiny wobble
+        float eased = p * p * (3.0f - 2.0f * p);   // smoothstep
+        scale = 2.0f + 0.6f * eased + 0.05f * (float)std::sin(GetTime() * 12.0);
     }
+
+    // Draw centered with scaling
+    if (m_hasRedTexture) {
+        Rectangle src{0, 0, (float)m_redMonsterTexture.width, (float)m_redMonsterTexture.height};
+        float w = t * scale;
+        float h = t * scale;
+        Rectangle dst{ px + (t - w)*0.5f, py + (t - h)*0.5f, w, h };
+        DrawTexturePro(m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
+    } else {
+        // Fallback: scale the block
+        float w = t * scale;
+        float h = t * scale;
+        DrawRectangle((int)(px + (t - w)*0.5f), (int)(py + (t - h)*0.5f),
+                      (int)w, (int)h, RED);
+    }
+}
 }
 
 void Game::DrawBullet() const

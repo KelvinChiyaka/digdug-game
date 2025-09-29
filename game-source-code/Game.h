@@ -57,6 +57,8 @@ private:
     // Inflation
     bool m_isInflating = false;
     int  m_inflatingIdx = -1;  // index into m_monsters while inflating
+    double m_inflateStartTime = 0.0;
+    float  m_timeToPopVis = 1.8f; 
 };
 
 #endif /* GAME */
