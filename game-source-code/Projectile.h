@@ -1,65 +1,28 @@
-#pragma once
-#include "EarthGrid.h"
+#ifndef PROJECTILE
+#define PROJECTILE
+
 #include "Direction.h"
 
-struct Projectile
-{
-    float     speed  = 12.0f;     // tiles per second
-    bool      active = false;
+class EarthGrid;
 
-    
-    int       x = 0,  y = 0;
-    int       lastX = -1, lastY = -1;
+struct Projectile {
+    float speed = 20.0f;      // tiles per second
+    bool  active = false;
+
+    int x = 0, y = 0;         // current tile
     Direction dir = Direction::Right;
-    float     acc = 0.0f;         // tiles of progress accumulated
 
-    void Fire(int sx, int sy, Direction d)
-    {
-        dir = d;
-        acc = 0.0f;
+    int   lastX = -1, lastY = -1; // most recently occupied tile
+    float acc   = 0.0f;           // movement accumulator (tiles)
+
+    void Fire(int sx, int sy, Direction d) {
         active = true;
-        lastX = lastY = -1;
-
-        switch (dir) {
-            case Direction::Up:    x = sx;   y = sy - 1; break;
-            case Direction::Down:  x = sx;   y = sy + 1; break;
-            case Direction::Left:  x = sx - 1; y = sy;   break;
-            case Direction::Right: x = sx + 1; y = sy;   break;
-        }
+        x = sx; y = sy; dir = d;
+        lastX = -1; lastY = -1;
+        acc = 0.0f;
     }
 
-    // Returns true while still active
-    bool Update(EarthGrid& grid, float dt)
-    {
-        if (!active) return false;
-
-        acc += speed * dt;
-
-        int dx = 0, dy = 0;
-        switch (dir) {
-            case Direction::Up:    dy = -1; break;
-            case Direction::Down:  dy =  1; break;
-            case Direction::Left:  dx = -1; break;
-            case Direction::Right: dx =  1; break;
-        }
-
-        while (acc >= 1.0f) {
-            acc -= 1.0f;
-
-            // Stop at bounds
-            if (x < 0 || y < 0 || x >= grid.Columns() || y >= grid.Rows()) {
-                active = false;
-                break;
-            }
-
-            // Carve the tile we just reached
-            grid.Dig(x, y);
-            lastX = x; lastY = y;
-
-            // Advance tip to next tile
-            x += dx; y += dy;
-        }
-
-        return active;
-    }
+    void Update(EarthGrid& grid, float dt);
 };
+
+#endif /* PROJECTILE */

@@ -1,0 +1,43 @@
+#include "Projectile.h"
+#include "EarthGrid.h"
+
+static inline void StepDir(Direction d, int& dx, int& dy) {
+    dx = 0; dy = 0;
+    switch (d) {
+        case Direction::Left:  dx = -1; break;
+        case Direction::Right: dx =  1; break;
+        case Direction::Up:    dy = -1; break;
+        case Direction::Down:  dy =  1; break;
+    }
+}
+
+void Projectile::Update(EarthGrid& grid, float dt) {
+    if (!active) return;
+
+    acc += speed * dt;
+
+    int dx, dy;
+    StepDir(dir, dx, dy);
+
+    while (acc >= 1.0f && active) {
+        acc -= 1.0f;
+
+        const int nx = x + dx;
+        const int ny = y + dy;
+
+        // Stop at bounds
+        if (!grid.InBounds(nx, ny)) {
+            active = false;
+            break;
+        }
+
+        // The harpoon NEVER digs. It can only travel through existing tunnels.
+        if (!grid.IsTunnel(nx, ny)) {
+            active = false;
+            break;
+        }
+
+        x = nx; y = ny;
+        lastX = x; lastY = y;
+    }
+}

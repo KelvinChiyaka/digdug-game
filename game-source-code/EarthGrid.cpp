@@ -21,6 +21,11 @@ void EarthGrid::Dig(int x, int y) {
     m_cells[Index(x, y)] = Cell::Tunnel;
 }
 
+bool EarthGrid::IsDug(int x, int y) const {
+    if (!InBounds(x, y)) return false;
+    return m_cells[Index(x, y)] == Cell::Tunnel;
+}
+
 std::size_t EarthGrid::Index(int x, int y) const {
     return static_cast<std::size_t>(y * m_cols + x);
 }
