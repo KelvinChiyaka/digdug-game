@@ -210,5 +210,73 @@ TEST_CASE("ChaserMonster moves along a tunnel toward the player") {
     CHECK(c.X() > lastX);
 }
 
+TEST_CASE("LoseLife: decrements life and continues playing until zero") {
+    Game g;
+    g.m_state = ScreenState::Playing;
+    g.m_lives = 2;
+
+    g.LoseLife();
+    CHECK(g.m_lives == 1);
+    CHECK(g.m_state == ScreenState::Playing);
+    CHECK(g.m_result == GameResult::None);
+}
+
+TEST_CASE("LoseLife: reaches 0 lives -> GameOver Lost") {
+    Game g;
+    g.m_state = ScreenState::Playing;
+    g.m_lives = 1;
+
+    g.LoseLife();
+    CHECK(g.m_lives == 0);
+    CHECK(g.m_state == ScreenState::GameOver);
+    CHECK(g.m_result == GameResult::Lost);
+}
+
+// ---------- Score & High-score ----------
+TEST_CASE("AddScore increases score and can raise high score") {
+    Game g;
+    g.m_score = 0;
+    g.m_highScore = 0;
+
+    g.AddScore(10);
+    CHECK(g.m_score == 10);
+    CHECK(g.m_highScore == 10);
+
+    g.AddScore(5);
+    CHECK(g.m_score == 15);
+    CHECK(g.m_highScore == 15);
+}
+
+TEST_CASE("High score persists to disk via highscore.txt") {
+    // Backup any existing file
+    std::string backup;
+    bool hadFile = false;
+    {
+        std::ifstream in("highscore.txt", std::ios::binary);
+        if (in) {
+            hadFile = true;
+            backup.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        }
+    }
+
+    {
+        Game g;
+        g.m_highScore = 9876;
+        g.SaveHighScore();
+    }
+    {
+        Game g2;
+        g2.m_highScore = 0;
+        g2.LoadHighScore();
+        CHECK(g2.m_highScore == 9876);
+    }
+
+    if (hadFile) {
+        std::ofstream out("highscore.txt", std::ios::binary | std::ios::trunc);
+        out << backup;
+    } else {
+        std::remove("highscore.txt");
+    }
+}
 
 
