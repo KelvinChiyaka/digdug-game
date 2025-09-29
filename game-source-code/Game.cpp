@@ -224,15 +224,11 @@ void Game::Draw() const {
 
 void Game::DrawSplash() const {
     const int titleSize = 38;
-    DrawText("DIG DUG - Chase & Shoot", 40, 60, titleSize, RAYWHITE);
+    DrawText("DIG DUG - Second Submission", 40, 60, titleSize, RAYWHITE);
     DrawText("Press ENTER/SPACE to start", 60, 240, 20, RAYWHITE);
     DrawText("Move: Arrows   Fire: F   Restart: R", 60, 270, 20, RAYWHITE);
+    DrawText("Press and hold F to explode the monsters", 60, 300, 20, RAYWHITE);
 
-    int y = 320;
-    DrawText(m_hasPlayerTexture ? "Player texture OK" : "Player texture MISSING", 60, y, 18, m_hasPlayerTexture ? GREEN : RED); y += 24;
-    DrawText(m_hasEarthTexture  ? "Earth texture OK"  : "Earth texture MISSING",  60, y, 18, m_hasEarthTexture  ? GREEN : RED); y += 24;
-    DrawText(m_hasRedTexture    ? "Monster texture OK": "Monster texture MISSING",60, y, 18, m_hasRedTexture    ? GREEN : RED);
-    if (m_hasFruitTexture) DrawText("Fruit texture OK", 60, y+24, 18, GREEN);
 }
 
 void Game::DrawWorld() const {
@@ -271,7 +267,7 @@ void Game::DrawGrid() const {
                 DrawRectangle(px, py, t, t, Color{139,69,19,255});
             }
         } else {
-            DrawRectangle(px, py, t, t, Color{222,184,135,255});
+            DrawRectangle(px, py, t, t, BLACK);
         }
     }
 }

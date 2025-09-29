@@ -7,7 +7,7 @@ DigDug::DigDug(int startX, int startY)
 int DigDug::X() const { return m_x; }
 int DigDug::Y() const { return m_y; }
 
-Direction DigDug::Facing() const {   // <-- NEW, matches the header
+Direction DigDug::Facing() const {  
     return m_facing;
 }
 
