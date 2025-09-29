@@ -59,23 +59,18 @@ Game::~Game() {
 void Game::Update() {
     const float dt = GetFrameTime();
     
-    if (m_state == ScreenState::Splash) {
-        if (m_input.HandleSplashInput()) m_state = ScreenState::Playing;
-        return;
+   if (m_state == ScreenState::Splash) {
+        if (m_input.HandleSplashInput()) {
+            ResetRound();         
+        }
+        return;                   
     }
 
-    if (m_state == ScreenState::GameOver) {
-    if (IsKeyPressed(KEY_R)) {
-        ResetRound();                              
-    }
-    return;
-    }
-
-    if (m_state == ScreenState::GameOver) {
-    if (IsKeyPressed(KEY_R)) {
-        ResetRound();                              
-    }
-    return;
+     if (m_state == ScreenState::GameOver) {
+        if (IsKeyPressed(KEY_R)) {
+            ResetRound();          
+        }
+        return;                  
     }
 
     // ---- PLAYING ----
@@ -227,35 +222,53 @@ void Game::DrawGameOver() const {
     DrawText("Press R to restart", 20, GameConstants::ScreenH - 30, 20, RAYWHITE);
 }
 
-void Game::ResetRound() {
-    // Reset high-level state
+void Game::ResetRound()
+{
+    // 1) Reset high-level state
     m_state  = ScreenState::Playing;
     m_result = GameResult::None;
-    
+
+    // 2) Clear transient gameplay stuff
     m_bullet = {};
     m_bullet.active = false;
-    
     m_input.ResetHold();
+
+    // 3) Rebuild the grid (all earth)
     m_grid = EarthGrid(GameConstants::Columns, GameConstants::Rows);
 
-    const int row = std::clamp(GameConstants::Rows/2, 1, GameConstants::Rows-2);
-    const int px  = 1;
-    // Place player back at a sensible start (adjust to your real start position)
-    DigDug freshPlayer(GameConstants::Columns / 2, 0);
-    m_player = freshPlayer;
+    // 4) Choose a row and dig a full-width tunnel
+    const int row = GameConstants::Rows - 5;             // a bit above the bottom
+    for (int x = 0; x < m_grid.Columns(); ++x) m_grid.Dig(x, row);
 
-    // Make sure where the player stands is a tunnel
-    m_grid.Dig(m_player.X(), m_player.Y());
+    // 5) Place the player on that tunnel (near the left)
+    const int playerX = 2;
+    m_player = DigDug(playerX, row);
+    m_grid.Dig(playerX, row); // ensure his spawn tile is open
+
+    // 6) Spawn monsters
     m_monsters.clear();
-    m_monsters.emplace_back(std::make_unique<ChaserMonster>(px + 6, row));
 
-    {
-        int mx = std::min(GameConstants::Columns - 1, m_player.X() + 1);
-        int my = m_player.Y();
-        m_grid.Dig(mx, my);
-        m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx, my));
+    auto addMonster = [&](int x, int y) {
+        x = std::clamp(x, 0, m_grid.Columns() - 1);
+        y = std::clamp(y, 0, m_grid.Rows()    - 1);
+        m_monsters.emplace_back(std::make_unique<ChaserMonster>(x, y));
+    };
+
+    // -- At least one monster on the same tunnel, but never on the player tile
+    int mx;
+    do {
+        mx = GetRandomValue(4, m_grid.Columns() - 3);
+    } while (std::abs(mx - playerX) < 3); // keep >= 3 tiles away
+    addMonster(mx, row);
+
+    // -- Optional: spawn one or two extra monsters elsewhere (dig a spot if needed)
+    for (int i = 0; i < 2; ++i) {
+        int rx = GetRandomValue(1, m_grid.Columns() - 2);
+        int ry = GetRandomValue(2, m_grid.Rows()   - 6);
+        m_grid.Dig(rx, ry); // make sure their spawn is open
+        if (!(rx == playerX && ry == row))
+            addMonster(rx, ry);
     }
-
-    m_bullet.active = false;
 }
+
 
