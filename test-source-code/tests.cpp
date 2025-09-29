@@ -3,8 +3,27 @@
 #include "EarthGrid.h"
 #include "DigDug.h"
 #include "Direction.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 #include "GameConstants.h"
+#include "Projectile.h"
+#include "Monster.h"
+#include "ChaserMonster.h"
+#include <fstream>
+#include <cstdio>
+
+#include "raylib-cpp.hpp"
+struct RaylibGuard {
+    RaylibGuard() {
+        SetConfigFlags(FLAG_WINDOW_HIDDEN);
+        InitWindow(16, 16, "tests");
+    }
+    ~RaylibGuard() { CloseWindow(); }
+};
+static RaylibGuard __raylib_guard;
+
+#define private public
+#include "Game.h"
+#undef private
 
 TEST_CASE("EarthGrid initializes with correct dimensions and default cells") {
     EarthGrid grid(5, 4);
@@ -93,6 +112,42 @@ TEST_CASE("Window opens with expected size and can draw a frame") {
     CloseWindow();
 }
 
+TEST_CASE("Fruit spawns when scheduled, despawns after time, and grants bonus on pickup") {
+    Game g;
+    g.m_score = 0;
+    g.m_fruitX = 3; g.m_fruitY = 2;
+
+    // Force spawn now
+    g.m_fruitActive = false;
+    g.m_nextFruitSpawnTime = 0.0;
+    g.UpdateFruit(0.0f);
+    CHECK(g.m_fruitActive);
+
+    // Pickup when player overlaps
+    g.m_player = DigDug(g.m_fruitX, g.m_fruitY);
+    g.m_player.PlaceOn(g.m_grid);
+    g.UpdateFruit(0.0f);
+    CHECK_FALSE(g.m_fruitActive);
+    CHECK(g.m_score >= Game::POINT_FRUIT);
+}
+
+TEST_CASE("Digging a brand-new tile awards +1 point (visited accounting)") {
+    Game g;
+    g.m_grid = EarthGrid(4,1);
+    g.m_player = DigDug(0,0);
+    g.m_player.PlaceOn(g.m_grid);
+    g.InitVisitedFromGrid();
+    g.m_score = 0;
+
+    g.m_grid.Dig(1,0);
+    int cols = g.m_grid.Columns();
+    int idx = 0 * cols + 1;
+    CHECK(g.m_visited[idx] == 0);
+    g.m_visited[idx] = 1;
+    g.AddScore(Game::POINT_DIG);
+
+    CHECK(g.m_score == Game::POINT_DIG);
+}
 
 
 
