@@ -4,6 +4,7 @@
 #include "raylib-cpp.hpp"
 #include <string>
 #include <array>
+#include <algorithm>
 
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
@@ -56,6 +57,8 @@ Game::~Game() {
 }
 
 void Game::Update() {
+    const float dt = GetFrameTime();
+    
     if (m_state == ScreenState::Splash) {
         if (m_input.HandleSplashInput()) m_state = ScreenState::Playing;
         return;
@@ -83,7 +86,6 @@ void Game::Update() {
         m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
     }
 
-    float dt = GetFrameTime();
 
     if (m_bullet.active)  m_bullet.Update(m_grid, dt);
     for (auto& m : m_monsters) m->Update(m_grid, m_player.X(), m_player.Y(), dt);
@@ -229,9 +231,15 @@ void Game::ResetRound() {
     // Reset high-level state
     m_state  = ScreenState::Playing;
     m_result = GameResult::None;
+    
+    m_bullet = {};
+    m_bullet.active = false;
+    
     m_input.ResetHold();
     m_grid = EarthGrid(GameConstants::Columns, GameConstants::Rows);
 
+    const int row = std::clamp(GameConstants::Rows/2, 1, GameConstants::Rows-2);
+    const int px  = 1;
     // Place player back at a sensible start (adjust to your real start position)
     DigDug freshPlayer(GameConstants::Columns / 2, 0);
     m_player = freshPlayer;
@@ -239,6 +247,7 @@ void Game::ResetRound() {
     // Make sure where the player stands is a tunnel
     m_grid.Dig(m_player.X(), m_player.Y());
     m_monsters.clear();
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(px + 6, row));
 
     {
         int mx = std::min(GameConstants::Columns - 1, m_player.X() + 1);

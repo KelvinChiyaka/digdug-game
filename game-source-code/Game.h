@@ -38,7 +38,7 @@ private:
 
     EarthGrid   m_grid;
     DigDug      m_player;
-    ScreenState m_state;
+    ScreenState m_state = ScreenState::Splash;;
     GameResult  m_result = GameResult::None;
     InputHandler m_input;
 
