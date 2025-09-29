@@ -6,6 +6,15 @@
 #include <array>
 #include <algorithm>
 
+// Digs a horizontal line on row y from x0..x1 (inclusive)
+static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
+{
+    if (x0 > x1) std::swap(x0, x1);
+    for (int x = x0; x <= x1; ++x)
+        if (grid.InBounds(x, y)) grid.Dig(x, y);
+}
+
+
 // Helper to dig a span of tiles in the grid, centered at (cx,cy).
 static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLen)
 {
@@ -267,32 +276,45 @@ void Game::ResetRound()
     const int startCol = cols / 4;
     m_player = DigDug(startCol, startRow);
 
-    // Short starting tunnel (NOT the whole row)
-    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, /*halfLen=*/2); // 5 tiles
+    // Short starting tunnel for the player (5 tiles wide: startCol-2 .. startCol+2)
+    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, /*halfLen=*/2);
 
-    // 5) Spawn monsters, each with a small pocket tunnel
+    // 5) Put ONE monster in the SAME tunnel as the player,
+    // far enough away to avoid an instant collision.
+    const int minGap = 8;                             // tiles away from player
+    const int sameX  = std::min(cols - 4, startCol + minGap);
+
+    // Carve a slim horizontal corridor from the player's stub edge to the monster
+    DigHLine(m_grid, startRow, startCol + 2, sameX);
+
+    // Spawn the same-tunnel monster
     m_monsters.clear();
+    m_monsters.push_back(std::make_unique<ChaserMonster>(sameX, startRow, 1.6f));
 
+    // 6) Spawn THREE more monsters in small pocket tunnels elsewhere
     auto farEnough = [&](int x, int y) {
-        // keep initial spawns away from the player so you don't start in the same tunnel
-        return std::abs(x - startCol) + std::abs(y - startRow) >= 10;
+        // keep spawns away from both the player position and the same-tunnel monster
+        int d1 = std::abs(x - startCol) + std::abs(y - startRow);
+        int d2 = std::abs(x - sameX)    + std::abs(y - startRow);
+        return d1 >= 10 && d2 >= 10;
     };
 
     auto randCol = [&](){ return GetRandomValue(3, cols - 4); };
     auto randRow = [&](){ return GetRandomValue(2, rows - 3); };
 
-    const int numMonsters = 3;
-    for (int i = 0; i < numMonsters; ++i) {
+    const int numExtra = 3;
+    for (int i = 0; i < numExtra; ++i) {
         int mx, my;
         do { mx = randCol(); my = randRow(); } while (!farEnough(mx, my));
 
         const bool horizontal = (i % 2 == 0);
-        const int halfLen = 2; // 5-tile pocket; use 1 for 3 tiles if you want tighter
+        const int halfLen = 2; // 5-tile pocket
         DigSpan(m_grid, mx, my, horizontal, halfLen);
 
         m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 1.6f));
     }
 }
+
 
 
 
