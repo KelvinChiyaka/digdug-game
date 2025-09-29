@@ -6,12 +6,14 @@
 #include "InputHandler.h"
 #include "GameConstants.h"
 #include "Monster.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 #include "Projectile.h"
 #include "ChaserMonster.h"
 
 #include <vector>
 #include <memory>
+#include <string>
+#include <cstdint>
 
 /** @brief Main game logic and state manager for Dig Dug. */
 enum class ScreenState { Splash, Playing, GameOver };
@@ -28,17 +30,59 @@ public:
     Game& operator=(const Game&) = delete;
 
 private:
+    // Drawing
     void DrawSplash() const;
     void DrawWorld() const;
     void DrawGrid() const;
     void DrawPlayer() const;
     void DrawMonsters() const;
     void DrawBullet() const;
-    void DrawLives() const;        // NEW: lives HUD
+    void DrawLives() const;
+    void DrawScore() const;     // score/high-score HUD
+    void DrawFruit() const;     // fruit sprite
     void DrawGameOver() const;
-    void ResetRound();
-    void LoseLife();               // NEW: lives decrement / game over
 
+    // Round / life
+    void ResetRound();
+    void LoseLife();
+
+    // Inflation (kept)
+    bool   m_isInflating = false;
+    int    m_inflatingIdx = -1;
+    double m_inflateStartTime = 0.0;
+    float  m_timeToPopVis = 1.8f;
+
+    // Lives
+    static constexpr int kStartLives = 3;
+    int m_lives = kStartLives;
+
+    // Score & High score
+    int  m_score = 0;
+    int  m_highScore = 0;
+    static constexpr int POINT_DIG   = 1;
+    static constexpr int POINT_KILL  = 100;
+    static constexpr int POINT_FRUIT = 250;
+    void AddScore(int pts);
+    void LoadHighScore();
+    void SaveHighScore() const;
+
+    // Tiles already counted for dig points
+    std::vector<uint8_t> m_visited; // 0 = not counted yet, 1 = already accounted
+    void InitVisitedFromGrid();
+
+    // Fruit (bonus item)
+    Texture2D m_fruitTexture{}; bool m_hasFruitTexture = false;
+    bool   m_fruitActive = false;
+    int    m_fruitX = 0, m_fruitY = 0;
+    double m_fruitDespawnTime = 0.0;
+    double m_nextFruitSpawnTime = 0.0;
+    void   UpdateFruit(float dt);
+    void   ScheduleNextFruit(double now);
+    static constexpr double FRUIT_VISIBLE_SECS = 6.0;
+    static constexpr int    FRUIT_RESPAWN_MIN_SEC = 10;
+    static constexpr int    FRUIT_RESPAWN_MAX_SEC = 18;
+
+    // Core state
     EarthGrid    m_grid;
     DigDug       m_player;
     ScreenState  m_state  = ScreenState::Splash;
@@ -55,15 +99,6 @@ private:
 
     // Shooting
     Projectile m_bullet;
-
-    // --- Inflation session state (kept from your current code) ---
-    bool   m_isInflating = false;
-    int    m_inflatingIdx = -1;   // index into m_monsters while inflating
-    double m_inflateStartTime = 0.0;
-    float  m_timeToPopVis = 1.8f;
-    // --- Lives (minor feature) ---
-    static constexpr int kStartLives = 3;
-    int m_lives = kStartLives;
 };
 
 #endif /* GAME */
