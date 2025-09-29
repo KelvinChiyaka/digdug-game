@@ -149,5 +149,66 @@ TEST_CASE("Digging a brand-new tile awards +1 point (visited accounting)") {
     CHECK(g.m_score == Game::POINT_DIG);
 }
 
+namespace {
+struct DummyMonster : public Monster {
+    using Monster::Monster;
+    void PlanPath(EarthGrid&, int, int) override { /* no-op */ }
+};
+}
+
+TEST_CASE("Monster inflation: begins, accumulates time, then pops to Dead") {
+    DummyMonster m(2, 2, 0.0f);
+    CHECK(m.IsNormal());
+    m.BeginInflation();
+    CHECK(m.IsInflating());
+
+    bool popped = false;
+    float t = 0.f;
+    while (!popped && t < 5.0f) {
+        popped = m.UpdateInflation(0.3f);
+        t += 0.3f;
+    }
+    CHECK(popped);
+    CHECK(m.IsDead());
+}
+
+TEST_CASE("Monster inflation: cancel before pop returns to Normal and allows movement") {
+    EarthGrid grid(6, 1);
+    for (int x = 0; x < 6; ++x) grid.Dig(x, 0);
+
+    struct StepMonster : public DummyMonster {
+        using DummyMonster::DummyMonster;
+        void PlanPath(EarthGrid&, int, int) override {
+            m_path.clear();
+            m_path.emplace_back(m_x, m_y);
+            m_path.emplace_back(m_x + 1, m_y); // step right
+        }
+    } mon(0, 0, 5.0f);
+
+    mon.BeginInflation();
+    CHECK(mon.IsInflating());
+    mon.UpdateInflation(0.5f);
+    mon.CancelInflation();
+    CHECK(mon.IsNormal());
+
+    mon.Update(grid, 5, 0, 1.0f);
+    CHECK(mon.X() == 1);
+}
+
+// ---------- ChaserMonster pathing ----------
+TEST_CASE("ChaserMonster moves along a tunnel toward the player") {
+    EarthGrid grid(12, 1);
+    for (int x = 0; x < 12; ++x) grid.Dig(x, 0);
+
+    ChaserMonster c(2, 0, 4.0f);
+    int targetX = 10, targetY = 0;
+
+    int lastX = c.X();
+    for (int i = 0; i < 40; ++i) {
+        c.Update(grid, targetX, targetY, 0.1f);
+    }
+    CHECK(c.X() > lastX);
+}
+
 
 
