@@ -6,6 +6,16 @@
 #include <array>
 #include <algorithm>
 
+// Helper to dig a span of tiles in the grid, centered at (cx,cy).
+static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLen)
+{
+    for (int d = -halfLen; d <= halfLen; ++d) {
+        const int x = horizontal ? (cx + d) : cx;
+        const int y = horizontal ? cy : (cy + d);
+        if (grid.InBounds(x, y)) grid.Dig(x, y);
+    }
+}
+
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -238,50 +248,51 @@ void Game::DrawGameOver() const {
 
 void Game::ResetRound()
 {
-    // 1) Reset high-level state
+    // 1) State
     m_state  = ScreenState::Playing;
     m_result = GameResult::None;
 
-    // 2) Clear transient gameplay stuff
+    // 2) Clear transient stuff
     m_bullet = {};
     m_bullet.active = false;
     m_input.ResetHold();
 
-    // 3) Rebuild the grid (all earth)
-    m_grid = EarthGrid(GameConstants::Columns, GameConstants::Rows);
+    // 3) Rebuild the grid with the SAME size it already has
+    const int cols = m_grid.Columns();
+    const int rows = m_grid.Rows();
+    m_grid = EarthGrid(cols, rows);
 
-    // 4) Choose a row and dig a full-width tunnel
-    const int row = GameConstants::Rows - 5;             // a bit above the bottom
-    for (int x = 0; x < m_grid.Columns(); ++x) m_grid.Dig(x, row);
+    // 4) Place the player (middle row, left-ish column)
+    const int startRow = rows / 2;
+    const int startCol = cols / 4;
+    m_player = DigDug(startCol, startRow);
 
-    // 5) Place the player on that tunnel (near the left)
-    const int playerX = 2;
-    m_player = DigDug(playerX, row);
-    m_grid.Dig(playerX, row); // ensure his spawn tile is open
+    // Short starting tunnel (NOT the whole row)
+    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, /*halfLen=*/2); // 5 tiles
 
-    // 6) Spawn monsters
+    // 5) Spawn monsters, each with a small pocket tunnel
     m_monsters.clear();
 
-    auto addMonster = [&](int x, int y) {
-        x = std::clamp(x, 0, m_grid.Columns() - 1);
-        y = std::clamp(y, 0, m_grid.Rows()    - 1);
-        m_monsters.emplace_back(std::make_unique<ChaserMonster>(x, y));
+    auto farEnough = [&](int x, int y) {
+        // keep initial spawns away from the player so you don't start in the same tunnel
+        return std::abs(x - startCol) + std::abs(y - startRow) >= 10;
     };
 
-    // -- At least one monster on the same tunnel, but never on the player tile
-    int mx;
-    do {
-        mx = GetRandomValue(4, m_grid.Columns() - 3);
-    } while (std::abs(mx - playerX) < 3); // keep >= 3 tiles away
-    addMonster(mx, row);
+    auto randCol = [&](){ return GetRandomValue(3, cols - 4); };
+    auto randRow = [&](){ return GetRandomValue(2, rows - 3); };
 
-    for (int i = 0; i < 2; ++i) {
-        int rx = GetRandomValue(1, m_grid.Columns() - 2);
-        int ry = GetRandomValue(2, m_grid.Rows()   - 6);
-        m_grid.Dig(rx, ry); // make sure their spawn is open
-        if (!(rx == playerX && ry == row))
-            addMonster(rx, ry);
+    const int numMonsters = 3;
+    for (int i = 0; i < numMonsters; ++i) {
+        int mx, my;
+        do { mx = randCol(); my = randRow(); } while (!farEnough(mx, my));
+
+        const bool horizontal = (i % 2 == 0);
+        const int halfLen = 2; // 5-tile pocket; use 1 for 3 tiles if you want tighter
+        DigSpan(m_grid, mx, my, horizontal, halfLen);
+
+        m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 1.6f));
     }
 }
+
 
 
