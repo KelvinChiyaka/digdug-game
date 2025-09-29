@@ -1,6 +1,6 @@
 #include "Game.h"
 #include "Direction.h"
-#include "ChaserMonster.h"   
+#include "ChaserMonster.h"  
 #include "raylib-cpp.hpp"
 #include <string>
 #include <array>
@@ -14,8 +14,7 @@ static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
         if (grid.InBounds(x, y)) grid.Dig(x, y);
 }
 
-
-// Helper to dig a span of tiles in the grid, centered at (cx,cy).
+// Digs a short horizontal/vertical span centered at (cx,cy)
 static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLen)
 {
     for (int d = -halfLen; d <= halfLen; ++d) {
@@ -25,6 +24,7 @@ static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLe
     }
 }
 
+// Helper to find a file in possible resource directories
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -51,11 +51,13 @@ Game::Game()
     m_player.PlaceOn(m_grid);
     m_input.SetRepeatRate(8.0f);
 
+    // textures
     m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
     if (m_hasEarthTexture) SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
 
+    // spawn monsters (ensure one shares the player's tunnel)
     int sx = m_player.X() + 1, sy = m_player.Y();
     if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
     if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
@@ -85,7 +87,6 @@ void Game::Update() {
         }
         return;
     }
-
     // --- Game over screen ---
     if (m_state == ScreenState::GameOver) {
         if (IsKeyPressed(KEY_R)) {
@@ -94,49 +95,87 @@ void Game::Update() {
         return;
     }
 
-    m_input.UpdateAndMove(m_player, m_grid);
-
-    // Fire harpoon
-    if (!m_bullet.active && IsKeyPressed(KEY_F)) {
-        m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
-    }
-
-
-    if (m_bullet.active) {
-        m_bullet.Update(m_grid, dt);
-
-        if (m_bullet.active && m_bullet.lastX >= 0) {
-            for (std::size_t i = 0; i < m_monsters.size(); ++i) {
-                if (m_monsters[i]->X() == m_bullet.lastX &&
-                    m_monsters[i]->Y() == m_bullet.lastY) {
-                    // Hit a monster: remove it and stop the harpoon
-                    m_monsters.erase(m_monsters.begin() + i);
+    // --- Playing ---
+    if (m_isInflating) {
+        // Player is locked in place while inflating.
+        // Stop early if F is released (deflate).
+        if (!IsKeyDown(KEY_F)) {
+            if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size())
+                m_monsters[m_inflatingIdx]->CancelInflation();
+            m_isInflating = false;
+            m_inflatingIdx = -1;
+            m_bullet.active = false; 
+        } else {
+            // Continue pumping — monster may pop.
+            if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
+                bool popped = m_monsters[m_inflatingIdx]->UpdateInflation(dt);
+                if (popped) {
+                    m_monsters.erase(m_monsters.begin() + m_inflatingIdx);
+                    m_isInflating = false;
+                    m_inflatingIdx = -1;
                     m_bullet.active = false;
-                    break;
+                    // Win condition
+                    if (m_monsters.empty()) {
+                        m_state  = ScreenState::GameOver;
+                        m_result = GameResult::Won;
+                        return;
+                    }
                 }
+                
+            } else {
+                
+                m_isInflating = false;
+                m_inflatingIdx = -1;
+                m_bullet.active = false;
             }
-            // Win condition
-            if (m_monsters.empty()) {
-                m_state  = ScreenState::GameOver;
-                m_result = GameResult::Won;
-                return;
+        }
+    } else {
+        // Normal movement allowed when not inflating
+        m_input.UpdateAndMove(m_player, m_grid);
+
+        if (!m_bullet.active && IsKeyPressed(KEY_F)) {
+            m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
+        }
+
+        // Advance harpoon & resolve hits
+        if (m_bullet.active) {
+            m_bullet.Update(m_grid, dt);
+
+            if (m_bullet.active && m_bullet.lastX >= 0) {
+                for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+                    auto& mon = m_monsters[i];
+                    if (mon->IsDead()) continue;
+                    if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
+                        // Begin inflation session player locks, hose stays connected.
+                        mon->BeginInflation();
+                        m_isInflating  = true;
+                        m_inflatingIdx = static_cast<int>(i);
+                        // Keep the tip pinned to the monster
+                        m_bullet.lastX = mon->X();
+                        m_bullet.lastY = mon->Y();
+                        break;
+                    }
+                }
             }
         }
     }
 
-    // Update monsters, then check collision with player (lose condition)
-    for (auto& m : m_monsters)
-        m->Update(m_grid, m_player.X(), m_player.Y(), dt);
+    // Advance monsters (unless inflating)
+    for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+        if ((int)i == m_inflatingIdx) continue;
+        if (m_monsters[i]->IsDead()) continue;
+        m_monsters[i]->Update(m_grid, m_player.X(), m_player.Y(), dt);
+    }
 
+    // Lose condition: any alive monster collides with player.
     for (const auto& m : m_monsters) {
-        if (m->X() == m_player.X() && m->Y() == m_player.Y()) {
+        if (!m->IsDead() && m->X() == m_player.X() && m->Y() == m_player.Y()) {
             m_state  = ScreenState::GameOver;
             m_result = GameResult::Lost;
             break;
         }
     }
 }
-
 
 void Game::Draw() const {
     BeginDrawing();
@@ -177,7 +216,7 @@ void Game::DrawGrid() const {
     const float gridW = cols * (float)t;
     const float gridH = rows * (float)t;
 
-
+    // Texture scaling factors (1.0 if no texture)
     const float sxPerPx = m_hasEarthTexture ? (m_earthTexture.width  / gridW) : 1.0f;
     const float syPerPx = m_hasEarthTexture ? (m_earthTexture.height / gridH) : 1.0f;
 
@@ -217,6 +256,7 @@ void Game::DrawPlayer() const {
 void Game::DrawMonsters() const {
     const int t = GameConstants::Tile;
     for (const auto& m : m_monsters) {
+        if (m->IsDead()) continue;
         const int px = m->X() * t;
         const int py = m->Y() * t;
         if (m_hasRedTexture) {
@@ -234,25 +274,12 @@ void Game::DrawBullet() const
     if (!m_bullet.active || m_bullet.lastX < 0) return;
 
     const int t = GameConstants::Tile; // your tile size in pixels
-
     Vector2 a{ m_player.X()*t + t*0.5f, m_player.Y()*t + t*0.5f };
     Vector2 b{ m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
-
+    // draw a straight line for the hose/harpoon
     DrawLineEx(a, b, t * 0.25f, YELLOW);
     // tip
     DrawCircleV(b, t * 0.15f, GOLD);
-}
-
-void Game::DrawGameOver() const {
-    const char* msg = (m_result == GameResult::Won) ? "YOU WIN!" : "GameOver!";
-    int fontSize = 32;
-    int w = MeasureText(msg, fontSize);
-    int x = (GameConstants::ScreenW - w) / 2;
-    int y = 20;
-    DrawRectangle(0, 0, GameConstants::ScreenW, 60, Fade(BLACK, 0.5f));
-    DrawText(msg, x, y, fontSize, RAYWHITE);
-
-    DrawText("Press R to restart", 20, GameConstants::ScreenH - 30, 20, RAYWHITE);
 }
 
 void Game::ResetRound()
@@ -265,6 +292,8 @@ void Game::ResetRound()
     m_bullet = {};
     m_bullet.active = false;
     m_input.ResetHold();
+    m_isInflating = false;
+    m_inflatingIdx = -1;
 
     // 3) Rebuild the grid with the SAME size it already has
     const int cols = m_grid.Columns();
@@ -276,11 +305,10 @@ void Game::ResetRound()
     const int startCol = cols / 4;
     m_player = DigDug(startCol, startRow);
 
-    // Short starting tunnel for the player (5 tiles wide: startCol-2 .. startCol+2)
-    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, /*halfLen=*/2);
+    // Short starting tunnel for the player
+    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, 2);
 
-    // 5) Put ONE monster in the SAME tunnel as the player,
-    // far enough away to avoid an instant collision.
+    // 5) Put ONE monster in the SAME tunnel as the player, far away
     const int minGap = 8;                             // tiles away from player
     const int sameX  = std::min(cols - 4, startCol + minGap);
 
@@ -293,7 +321,6 @@ void Game::ResetRound()
 
     // 6) Spawn THREE more monsters in small pocket tunnels elsewhere
     auto farEnough = [&](int x, int y) {
-        // keep spawns away from both the player position and the same-tunnel monster
         int d1 = std::abs(x - startCol) + std::abs(y - startRow);
         int d2 = std::abs(x - sameX)    + std::abs(y - startRow);
         return d1 >= 10 && d2 >= 10;
@@ -315,6 +342,14 @@ void Game::ResetRound()
     }
 }
 
+void Game::DrawGameOver() const {
+    const char* msg = (m_result == GameResult::Won) ? "YOU WIN!" : "GameOver!";
+    int fontSize = 32;
+    int w = MeasureText(msg, fontSize);
+    int x = (GameConstants::ScreenW - w) / 2;
+    int y = 20;
+    DrawRectangle(0, 0, GameConstants::ScreenW, 60, Fade(BLACK, 0.5f));
+    DrawText(msg, x, y, fontSize, RAYWHITE);
 
-
-
+    DrawText("Press R to restart", 20, GameConstants::ScreenH - 30, 20, RAYWHITE);
+}

@@ -8,6 +8,7 @@
 #include "Monster.h"
 #include "raylib-cpp.hpp"
 #include "Projectile.h"
+#include "ChaserMonster.h"
 
 #include <vector>
 #include <memory>
@@ -23,8 +24,7 @@ public:
 
     void Update();
     void Draw() const;
-
-    Game(const Game&) = delete;              
+    Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 
 private:
@@ -36,10 +36,10 @@ private:
     void DrawBullet() const;
     void DrawGameOver() const;
 
-    EarthGrid   m_grid;
-    DigDug      m_player;
-    ScreenState m_state = ScreenState::Splash;;
-    GameResult  m_result = GameResult::None;
+    EarthGrid    m_grid;
+    DigDug       m_player;
+    ScreenState  m_state  = ScreenState::Splash;
+    GameResult   m_result = GameResult::None;
     InputHandler m_input;
 
     // Textures
@@ -53,6 +53,10 @@ private:
     // Shooting
     Projectile m_bullet;
     void ResetRound();
+
+    // Inflation
+    bool m_isInflating = false;
+    int  m_inflatingIdx = -1;  // index into m_monsters while inflating
 };
 
 #endif /* GAME */
