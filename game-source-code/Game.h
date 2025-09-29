@@ -6,7 +6,7 @@
 #include "InputHandler.h"
 #include "GameConstants.h"
 #include "Monster.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 #include "Projectile.h"
 #include "ChaserMonster.h"
 
@@ -62,9 +62,13 @@ private:
     static constexpr int POINT_DIG   = 1;
     static constexpr int POINT_KILL  = 100;
     static constexpr int POINT_FRUIT = 250;
-    
+    void AddScore(int pts);
+    void LoadHighScore();
+    void SaveHighScore() const;
+
     // Tiles already counted for dig points
-    std::vector<uint8_t> m_visited; // 0 = not counted yet, 1 = already accounted
+    std::vector<uint8_t> m_visited; 
+    void InitVisitedFromGrid();
 
     // Fruit (bonus item)
     Texture2D m_fruitTexture{}; bool m_hasFruitTexture = false;
@@ -72,6 +76,8 @@ private:
     int    m_fruitX = 0, m_fruitY = 0;
     double m_fruitDespawnTime = 0.0;
     double m_nextFruitSpawnTime = 0.0;
+    void   UpdateFruit(float dt);
+    void   ScheduleNextFruit(double now);
     static constexpr double FRUIT_VISIBLE_SECS = 6.0;
     static constexpr int    FRUIT_RESPAWN_MIN_SEC = 10;
     static constexpr int    FRUIT_RESPAWN_MAX_SEC = 18;

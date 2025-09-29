@@ -1,14 +1,13 @@
 #include "Game.h"
 #include "Direction.h"
 #include "ChaserMonster.h"
-#include "raylib.h"
+#include "raylib-cpp.hpp"
 #include <array>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <string>
 
-// ----------------------- helpers -----------------------
 static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
 {
     if (x0 > x1) std::swap(x0, x1);
@@ -25,7 +24,7 @@ static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLe
     }
 }
 
-// Free utility to find a resource path (not a Game member)
+// Free utility to find a resource path 
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -44,7 +43,7 @@ static Texture2D TryLoadTexture(const char* name, bool& outOk) {
     return Texture2D{};
 }
 
-// ----------------------- ctor/dtor -----------------------
+// ----------------------- GAME IMPLEMENTATION -----------------------
 Game::Game()
 : m_grid(GameConstants::Columns, GameConstants::Rows),
   m_player(GameConstants::Columns / 2, GameConstants::Rows / 2),
@@ -76,6 +75,7 @@ Game::Game()
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 2.0f));
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 1.8f));
     // scoring
+    LoadHighScore();
     // fruit placement (centre tile)
     m_fruitX = GameConstants::Columns / 2;
     m_fruitY = GameConstants::Rows    / 2;
@@ -85,6 +85,7 @@ Game::Game()
 
 Game::~Game() {
     // persist high score on exit (safe if unchanged)
+    SaveHighScore();
     if (m_hasPlayerTexture)   { UnloadTexture(m_playerTexture);     m_hasPlayerTexture = false; }
     if (m_hasEarthTexture)    { UnloadTexture(m_earthTexture);      m_hasEarthTexture  = false; }
     if (m_hasRedTexture)      { UnloadTexture(m_redMonsterTexture); m_hasRedTexture    = false; }
@@ -100,7 +101,7 @@ void Game::Update() {
         if (m_input.HandleSplashInput()) {
             m_lives = kStartLives;
             m_score = 0;
-            ResetRound(); // sets visited map etc.
+            ResetRound(); 
         }
         return;
     }
@@ -127,6 +128,7 @@ void Game::Update() {
             if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
                 bool popped = m_monsters[m_inflatingIdx]->UpdateInflation(dt);
                 if (popped) {
+                    AddScore(POINT_KILL);
                     m_monsters.erase(m_monsters.begin() + m_inflatingIdx);
                     m_isInflating = false;
                     m_inflatingIdx = -1;
@@ -158,7 +160,7 @@ void Game::Update() {
             if (idx >= 0 && idx < (int)m_visited.size()) {
                 if (m_grid.IsDug(m_player.X(), m_player.Y()) && m_visited[idx] == 0) {
                     m_visited[idx] = 1;
-                
+                    AddScore(POINT_DIG);
                 }
             }
         }
@@ -198,6 +200,7 @@ void Game::Update() {
     }
 
     // Fruit timing + pickup
+    UpdateFruit(dt);
 
     // Lose if a monster touches the player
     for (const auto& m : m_monsters) {
@@ -379,31 +382,31 @@ void Game::DrawFruit() const
 
 void Game::ResetRound()
 {
-    // 1) State
+    //  State
     m_state  = ScreenState::Playing;
     m_result = GameResult::None;
 
-    // 2) Clear transient stuff
+    //  Clear transient stuff
     m_bullet = {};
     m_bullet.active = false;
     m_input.ResetHold();
     m_isInflating = false;
     m_inflatingIdx = -1;
 
-    // 3) Rebuild the grid with the SAME size it already has
+    //  Rebuild the grid with the SAME size it already has
     const int cols = m_grid.Columns();
     const int rows = m_grid.Rows();
     m_grid = EarthGrid(cols, rows);
 
-    // 4) Place the player (middle row, left-ish column)
+    //  Place the player 
     const int startRow = rows / 2;
     const int startCol = cols / 4;
     m_player = DigDug(startCol, startRow);
 
-    // Short starting tunnel for the player (5 tiles wide: startCol-2 .. startCol+2)
-    DigSpan(m_grid, startCol, startRow, /*horizontal=*/true, /*halfLen=*/2);
+    // Short starting tunnel for the player 
+    DigSpan(m_grid, startCol, startRow, true, 2);
 
-    // 5) Put ONE monster in the SAME tunnel as the player, far away
+    //  Put ONE monster in the SAME tunnel as the player, far away
     const int minGap = 8;
     const int sameX  = std::min(cols - 4, startCol + minGap);
 
@@ -413,7 +416,7 @@ void Game::ResetRound()
     m_monsters.clear();
     m_monsters.push_back(std::make_unique<ChaserMonster>(sameX, startRow, 1.6f));
 
-    // 6) Spawn THREE more monsters in small pocket tunnels elsewhere
+    //  Spawn THREE more monsters in small pocket tunnels elsewhere
     auto farEnough = [&](int x, int y) {
         int d1 = std::abs(x - startCol) + std::abs(y - startRow);
         int d2 = std::abs(x - sameX)    + std::abs(y - startRow);
@@ -435,11 +438,12 @@ void Game::ResetRound()
         m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 1.6f));
     }
 
-    // 7) Rebuild "visited" from current tunnels so only NEW digging earns points
+    //  Rebuild "visited" from current tunnels so only NEW digging earns points
+    InitVisitedFromGrid();
 
-    // 8) Fruit scheduling continues across lives
+    //  Fruit scheduling continues across lives
     if (!m_fruitActive && m_nextFruitSpawnTime <= 0.0) {
-        m_nextFruitSpawnTime = GetTime() + 5.0; // schedule soon if none
+        m_nextFruitSpawnTime = GetTime() + 5.0; 
     }
 }
 
@@ -447,16 +451,80 @@ void Game::LoseLife()
 {
     if (m_lives > 0) --m_lives;
     if (m_lives <= 0) {
+        if (m_score > m_highScore) { m_highScore = m_score; SaveHighScore(); }
         m_state  = ScreenState::GameOver;
         m_result = GameResult::Lost;
         return;
     }
     ResetRound();
 }
+// ----------------------- score / highscore -----------------------
+void Game::AddScore(int pts)
+{
+    m_score += pts;
+    if (m_score > m_highScore) {
+        m_highScore = m_score;
+        SaveHighScore();
+    }
+}
+void Game::LoadHighScore()
+{
+    std::ifstream in("highscore.txt");
+    if (in) {
+        int x = 0;
+        in >> x;
+        if (in) m_highScore = std::max(0, x);
+    } else {
+        m_highScore = 0;
+    }
+}
+void Game::SaveHighScore() const
+{
+    std::ofstream out("highscore.txt", std::ios::trunc);
+    if (out) out << m_highScore;
+}
+// ----------------------- fruit logic -----------------------
+void Game::UpdateFruit(float)
+{
+    const double now = GetTime();
+    // Spawn if it's time
+    if (!m_fruitActive && now >= m_nextFruitSpawnTime) {
+        m_fruitActive = true;
+        m_fruitDespawnTime = now + FRUIT_VISIBLE_SECS;
+    }
+    if (m_fruitActive && now >= m_fruitDespawnTime) {
+        m_fruitActive = false;
+        ScheduleNextFruit(now);
+    }
+    if (m_fruitActive && m_player.X() == m_fruitX && m_player.Y() == m_fruitY) {
+        AddScore(POINT_FRUIT);
+        m_fruitActive = false;
+        ScheduleNextFruit(now);
+    }
+}
+void Game::ScheduleNextFruit(double now)
+{
+    int delay = GetRandomValue(FRUIT_RESPAWN_MIN_SEC, FRUIT_RESPAWN_MAX_SEC);
+    m_nextFruitSpawnTime = now + (double)delay;
+}
+// ----------------------- visited / digging -----------------------
+void Game::InitVisitedFromGrid()
+{
+    const int cols = m_grid.Columns();
+    const int rows = m_grid.Rows();
+    m_visited.assign((size_t)(cols * rows), 0);
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            if (m_grid.IsDug(x, y)) {
+                m_visited[(size_t)(y * cols + x)] = 1; // pre-existing tunnels won't score
+            }
+        }
+    }
+}
 
 // ----------------------- game over banner -----------------------
 void Game::DrawGameOver() const {
-    const char* msg = (m_result == GameResult::Won) ? "YOU WIN!" : "YOU WERE CAUGHT!";
+    const char* msg = (m_result == GameResult::Won) ? "YOU WIN!" : "GAMEOVER!";
     int fontSize = 32;
     int w = MeasureText(msg, fontSize);
     int x = (GameConstants::ScreenW - w) / 2;
