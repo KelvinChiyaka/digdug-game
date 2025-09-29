@@ -33,6 +33,8 @@ private:
     void DrawGrid() const;
     void DrawPlayer() const;
     void DrawMonsters() const;
+    void DrawBullet() const;
+    void DrawGameOver() const;
 
     EarthGrid   m_grid;
     DigDug      m_player;

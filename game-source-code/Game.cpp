@@ -61,6 +61,20 @@ void Game::Update() {
         return;
     }
 
+    if (m_state == ScreenState::GameOver) {
+    if (IsKeyPressed(KEY_R)) {
+        ResetRound();                              
+    }
+    return;
+    }
+
+    if (m_state == ScreenState::GameOver) {
+    if (IsKeyPressed(KEY_R)) {
+        ResetRound();                              
+    }
+    return;
+    }
+
     // ---- PLAYING ----
     m_input.UpdateAndMove(m_player, m_grid);
 
@@ -105,6 +119,7 @@ void Game::Draw() const {
     if (m_state == ScreenState::Splash) DrawSplash();
     else {
         DrawWorld();
+        if (m_state == ScreenState::GameOver) DrawGameOver();
     }
     EndDrawing();
 }
@@ -125,6 +140,7 @@ void Game::DrawWorld() const {
     DrawGrid();
     DrawPlayer();
     DrawMonsters();
+    DrawBullet();
 }
 
 void Game::DrawGrid() const {
@@ -188,7 +204,26 @@ void Game::DrawMonsters() const {
     }
 }
 
+void Game::DrawBullet() const {
+    if (!m_bullet.active) return;
+    const int t = GameConstants::Tile;
+    const int px = m_bullet.x * t;
+    const int py = m_bullet.y * t;
+    // small square in the tile center
+    DrawRectangle(px + t/4, py + t/4, t/2, t/2, YELLOW);
+}
 
+void Game::DrawGameOver() const {
+    const char* msg = (m_result == GameResult::Won) ? "YOU WIN!" : "GameOver!";
+    int fontSize = 32;
+    int w = MeasureText(msg, fontSize);
+    int x = (GameConstants::ScreenW - w) / 2;
+    int y = 20;
+    DrawRectangle(0, 0, GameConstants::ScreenW, 60, Fade(BLACK, 0.5f));
+    DrawText(msg, x, y, fontSize, RAYWHITE);
+
+    DrawText("Press R to restart", 20, GameConstants::ScreenH - 30, 20, RAYWHITE);
+}
 
 void Game::ResetRound() {
     // Reset high-level state
