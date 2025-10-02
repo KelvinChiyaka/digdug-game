@@ -19,6 +19,18 @@
 enum class ScreenState { Splash, Playing, GameOver };
 enum class GameResult   { None, Won, Lost };
 
+// Rock mechanism
+enum class RockState { Resting, Shaking, Falling, Smashed };
+
+struct Rock {
+    int  x = 0, y = 0;            // tile position
+    RockState state = RockState::Resting;
+    double shakeUntil = 0.0;      // time when shaking ends (then it may fall)
+    float fallSpeedTilesPerSec = 12.0f; // falling speed (tiles/sec)
+    float fallAcc = 0.0f;         // sub-tile accumulator for falling
+};
+
+
 class Game {
 public:
     Game();
@@ -96,6 +108,16 @@ private:
 
     // Polymorphic enemies
     std::vector<std::unique_ptr<Monster>> m_monsters;
+    
+    // Add rock textures and rock state
+    Texture2D m_rockTexture{};  bool m_hasRockTexture = false;
+    std::vector<Rock> m_rocks;
+
+    void UpdateRocks(float dt);
+    void DrawRocks() const;
+    bool TileIsSupported(int x, int y) const;  // earth under the rock
+    void SpawnInitialRocks();                   
+    void ResolveRockCrushAt(int rx, int ry);  
 
     // Shooting
     Projectile m_bullet;

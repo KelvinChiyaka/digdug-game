@@ -80,6 +80,12 @@ public:
         m_moveCooldown = 1.0f / (m_speed <= 0 ? 2.0f : m_speed);
     }
 
+    // Instant-kill by rocks
+    void KillInstant() 
+    { 
+        m_state = MState::Dead; 
+    }
+
 protected:
     int   m_x, m_y;
     float m_speed;             // tiles/sec

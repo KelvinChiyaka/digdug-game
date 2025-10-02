@@ -57,10 +57,13 @@ Game::Game()
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
     m_fruitTexture      = TryLoadTexture("fruit.png",         m_hasFruitTexture);
+    m_rockTexture = TryLoadTexture("rock.png", m_hasRockTexture);
+
     if (m_hasEarthTexture)   SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
     if (m_hasRedTexture)     SetTextureFilter(m_redMonsterTexture, TEXTURE_FILTER_POINT);
     if (m_hasPlayerTexture)  SetTextureFilter(m_playerTexture, TEXTURE_FILTER_POINT);
     if (m_hasFruitTexture)   SetTextureFilter(m_fruitTexture, TEXTURE_FILTER_POINT);
+    if (m_hasRockTexture) SetTextureFilter(m_rockTexture, TEXTURE_FILTER_POINT);
 
     // spawn monsters (ensure one shares the player's tunnel)
     int sx = m_player.X() + 1, sy = m_player.Y();
@@ -81,6 +84,7 @@ Game::Game()
     m_fruitY = GameConstants::Rows    / 2;
     m_fruitActive = false;
     m_nextFruitSpawnTime = GetTime() + 5.0; // first one soon-ish
+    SpawnInitialRocks();
 }
 
 Game::~Game() {
@@ -201,6 +205,7 @@ void Game::Update() {
 
     // Fruit timing + pickup
     UpdateFruit(dt);
+
 
     // Lose if a monster touches the player
     for (const auto& m : m_monsters) {
@@ -376,6 +381,10 @@ void Game::DrawFruit() const
     }
 }
 
+
+
+
+
 void Game::ResetRound()
 {
     //  State
@@ -433,6 +442,8 @@ void Game::ResetRound()
 
         m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 1.6f));
     }
+
+    SpawnInitialRocks();
 
     //  Rebuild "visited" from current tunnels so only NEW digging earns points
     InitVisitedFromGrid();
@@ -503,6 +514,33 @@ void Game::ScheduleNextFruit(double now)
     int delay = GetRandomValue(FRUIT_RESPAWN_MIN_SEC, FRUIT_RESPAWN_MAX_SEC);
     m_nextFruitSpawnTime = now + (double)delay;
 }
+
+// place a handful of rocks on earth with earth beneath them
+void Game::SpawnInitialRocks() {
+    m_rocks.clear();
+
+    // Place 4–6 rocks at spaced locations, ensuring earth beneath
+    const int cols = m_grid.Columns();
+    const int rows = m_grid.Rows();
+
+    auto placeRock = [&](int rx, int ry) {
+        if (!m_grid.InBounds(rx, ry)) return;
+        // Don’t place in tunnels, we want them embedded in earth initially
+        if (m_grid.Get(rx, ry) != Cell::Earth) return;
+        // Ensure there is earth below to start supported
+        const bool hasFloor = (ry + 1 >= rows) || (m_grid.Get(rx, ry + 1) == Cell::Earth);
+        if (!hasFloor) return;
+        m_rocks.push_back(Rock{rx, ry, RockState::Resting, 0.0, 12.0f, 0.0f});
+    };
+
+    placeRock(cols / 3,  rows / 4);
+    placeRock(2*cols/3, rows / 3);
+    placeRock(cols / 2,  rows / 2 - 2);
+    placeRock(cols / 4,  2*rows/3);
+    placeRock(3*cols/4,  rows / 2);
+
+}
+
 // ----------------------- visited / digging -----------------------
 void Game::InitVisitedFromGrid()
 {
