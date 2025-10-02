@@ -321,6 +321,7 @@ void Game::DrawSplash() const {
     DrawText("Move: Arrows   Fire: F   Restart: R", 60, 270, 20, RAYWHITE);
     DrawText("Press and hold F to explode the monsters", 60, 300, 20, RAYWHITE);
     DrawText("DigDug only fires in the direction that it is facing", 60, 330, 20, RAYWHITE);
+    DrawText("Rocks fall and crash the monsters including dig-dug if not careful", 60, 360, 20, RAYWHITE);
 }
 
 void Game::DrawWorld() const {
