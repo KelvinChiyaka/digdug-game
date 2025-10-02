@@ -331,6 +331,7 @@ void Game::DrawWorld() const {
     DrawFruit();
     DrawLives();
     DrawScore();
+    DrawRocks();
 }
 
 void Game::DrawGrid() const {
@@ -419,6 +420,33 @@ void Game::DrawBullet() const
 
     DrawLineEx(a, b, t * 0.25f, YELLOW);
     DrawCircleV(b, t * 0.15f, GOLD);
+}
+
+// draw rocks
+void Game::DrawRocks() const {
+    const int t = GameConstants::Tile;
+
+    for (const auto& r : m_rocks) {
+        const int px = r.x * t;
+        const int py = r.y * t;
+
+        // shaking rocks 
+        float offset = 0.0f;
+        if (r.state == RockState::Shaking) {
+            offset = (std::sin(GetTime() * 40.0) > 0.0) ? 1.0f : -1.0f;
+        }
+
+        if (m_hasRockTexture) {
+            Rectangle src{0,0,(float)m_rockTexture.width,(float)m_rockTexture.height};
+            Rectangle dst{(float)px + offset, (float)py, (float)t, (float)t};
+            DrawTexturePro(m_rockTexture, src, dst, {0,0}, 0.0f, WHITE);
+        } else {
+            
+            Color c = (r.state == RockState::Smashed) ? Color{120,120,120,255}
+            : Color{180,180,180,255};
+            DrawRectangle(px + (int)offset, py, t, t, c);
+        }
+    }
 }
 
 void Game::DrawLives() const
