@@ -205,7 +205,7 @@ void Game::Update() {
 
     // Fruit timing + pickup
     UpdateFruit(dt);
-
+    UpdateRocks(dt);
 
     // Lose if a monster touches the player
     for (const auto& m : m_monsters) {
@@ -214,6 +214,93 @@ void Game::Update() {
             return;
         }
     }
+}
+
+// earth beneath a tile means "supported"; ground counts as support
+bool Game::TileIsSupported(int x, int y) const {
+    const int rows = m_grid.Rows();
+    if (y + 1 >= rows) return true; // bottom of map = support
+    return m_grid.Get(x, y + 1) == Cell::Earth;
+}
+
+// resolve crushes at a tile, player or monsters
+void Game::ResolveRockCrushAt(int rx, int ry) {
+    if (m_player.X() == rx && m_player.Y() == ry) {
+        LoseLife();
+        return;
+    }
+    for (auto& m : m_monsters) {
+        if (m->IsDead()) continue;
+        if (m->X() == rx && m->Y() == ry) {
+            m->KillInstant();
+            AddScore(POINT_KILL);
+        }
+    }
+}
+
+void Game::UpdateRocks(float dt) {
+    const double now = GetTime();
+
+    for (auto& r : m_rocks) {
+        switch (r.state) {
+        case RockState::Resting: {
+            // If player digs out the tile beneath, rock becomes unsupported and starts shaking
+            const bool supported = TileIsSupported(r.x, r.y);
+            if (!supported) {
+                r.state = RockState::Shaking;
+                r.shakeUntil = now + 0.5; // half second warning
+            }
+            break;
+        }
+        case RockState::Shaking: {
+            if (TileIsSupported(r.x, r.y)) {
+                r.state = RockState::Resting;
+                break;
+            }
+            // If timer elapses and still unsupported, start falling
+            if (now >= r.shakeUntil) {
+                r.state = RockState::Falling;
+                r.fallAcc = 0.0f;
+            }
+            break;
+        }
+        case RockState::Falling: {
+            // Accumulate vertical fall in tiles
+            r.fallAcc += r.fallSpeedTilesPerSec * dt;
+
+            while (r.fallAcc >= 1.0f) {
+                r.fallAcc -= 1.0f;
+
+                const int nx = r.x;
+                const int ny = r.y + 1;
+
+                // If out of bounds or hits earth, it stops here and smashes
+                if (!m_grid.InBounds(nx, ny) || m_grid.Get(nx, ny) == Cell::Earth) {
+                    r.state = RockState::Smashed;
+                    // Resolve crush at the last valid tile
+                    ResolveRockCrushAt(r.x, r.y);
+                    break;
+                }
+
+                // Move one tile down through tunnel space
+                r.y = ny;
+
+                // Anything in the tile we just entered is crushed
+                ResolveRockCrushAt(r.x, r.y);
+                // If the player got crushed, LoseLife, already early-returns the frame;
+                // a falling rock can continue crushing monsters in this frame.
+            }
+            break;
+        }
+        case RockState::Smashed:
+            break;
+        }
+    }
+
+    // delete smashed rocks
+    m_rocks.erase(std::remove_if(m_rocks.begin(), m_rocks.end(),
+    [](const Rock& r){ return r.state == RockState::Smashed; }),
+    m_rocks.end());
 }
 
 void Game::Draw() const {
