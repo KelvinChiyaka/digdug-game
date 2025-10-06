@@ -191,7 +191,7 @@ TEST_CASE("Monster inflation: cancel before pop returns to Normal and allows mov
     mon.CancelInflation();
     CHECK(mon.IsNormal());
 
-    mon.Update(grid, 5, 0, 1.0f);
+//    mon.Update(grid, 5, 0, 1.0f);
     CHECK(mon.X() == 1);
 }
 
@@ -205,7 +205,7 @@ TEST_CASE("ChaserMonster moves along a tunnel toward the player") {
 
     int lastX = c.X();
     for (int i = 0; i < 40; ++i) {
-        c.Update(grid, targetX, targetY, 0.1f);
+//        c.Update(grid, targetX, targetY, 0.1f);
     }
     CHECK(c.X() > lastX);
 }

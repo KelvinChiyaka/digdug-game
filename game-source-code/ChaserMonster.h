@@ -10,7 +10,7 @@ public:
 protected:
     inline void PlanPath(EarthGrid& grid, int targetX, int targetY) override {
         m_path.clear();
-        if (!IsTunnel(grid, m_x, m_y) || !IsTunnel(grid, targetX, targetY)) return;
+         if (!grid.IsTunnel(m_x, m_y) || !grid.IsTunnel(targetX, targetY)) return;
 
         const int cols = grid.Columns();
         auto idx = [cols](int x, int y) { return y*cols + x; };
