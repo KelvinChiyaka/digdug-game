@@ -197,6 +197,11 @@ void Game::Update() {
     }
 
     // Other monsters move
+    for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+        if ((int)i == m_inflatingIdx) continue;
+        if (m_monsters[i]->IsDead()) continue;
+        m_monsters[i]->Update(m_grid, m_player.X(), m_player.Y(), dt);
+    }
 
     // Fruit timing + pickup
     UpdateFruit(dt);
