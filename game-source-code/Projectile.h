@@ -19,12 +19,16 @@ struct Projectile {
     int   maxRangeTiles = 4; 
     int   traveled = 0;
 
+    float ropeHold     = 0.0f;   // time left to keep rendering the rope
+    float ropeHoldMax  = 0.15f;  // 150 ms
+
     void Fire(int sx, int sy, Direction d) {
         active = true;
         x = sx; y = sy; dir = d;
         lastX = -1; lastY = -1;
         acc = 0.0f;
         traveled = 0;
+        ropeHold = 0.0f;
     }
 
     void Update(EarthGrid& grid, float dt);

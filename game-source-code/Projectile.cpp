@@ -12,7 +12,10 @@ static inline void StepDir(Direction d, int& dx, int& dy) {
 }
 
 void Projectile::Update(EarthGrid& grid, float dt) {
-    if (!active) return;
+    if (!active) {
+        if (ropeHold > 0.0f) ropeHold -= dt;
+        return;
+    }
 
     acc += speed * dt;
 
@@ -28,6 +31,7 @@ void Projectile::Update(EarthGrid& grid, float dt) {
         // Stop at bounds
         if (!grid.InBounds(nx, ny)) {
             active = false;
+            ropeHold = ropeHoldMax;  // linger
             break;
         }
 
@@ -43,7 +47,8 @@ void Projectile::Update(EarthGrid& grid, float dt) {
 
         // Stop if it has traveled the max range
         if (traveled >= maxRangeTiles) {
-            active = false;
+            active   = false;
+            ropeHold = ropeHoldMax;  // linger at max extension
             break;
         }
     }
