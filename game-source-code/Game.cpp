@@ -156,8 +156,15 @@ void Game::UpdateGameOver() {
 
 void Game::HandleInflation(float dt) {
     if (!IsKeyDown(KEY_F)) {
-        if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size())
+        if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()){
             m_monsters[m_inflatingIdx]->CancelInflation();
+
+           const auto& mon = m_monsters[m_inflatingIdx];
+            m_bullet.lastX = mon->X();
+            m_bullet.lastY = mon->Y();
+            m_bullet.ropeHold = m_bullet.ropeHoldMax;
+        } 
+
         m_isInflating = false;
         m_inflatingIdx = -1;
         m_bullet.active = false;
@@ -209,33 +216,32 @@ void Game::HandleMovementAndDigPoints() {
 }
 
 void Game::HandleShootingAndHits(float dt) {
-    // Fire
+    // Fire input
     if (!m_bullet.active && IsKeyPressed(KEY_F)) {
         m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
     }
 
-    // Advance & resolve
-    if (!m_bullet.active) return;
-
+    // Always update so ropeHold, can decay even when inactive
     m_bullet.Update(m_grid, dt);
+    if (!m_bullet.active || m_bullet.lastX < 0) return;
 
-    if (m_bullet.active && m_bullet.lastX >= 0) {
-        for (std::size_t i = 0; i < m_monsters.size(); ++i) {
-            auto& mon = m_monsters[i];
-            if (mon->IsDead()) continue;
+    // Resolve hits only when the projectile is active and has a valid tip
+    for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+        auto& mon = m_monsters[i];
+        if (mon->IsDead()) continue;
 
-            if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
-                // start inflation
-                mon->BeginInflation();
-                m_isInflating = true;
-                m_inflatingIdx = static_cast<int>(i);
-                m_bullet.active = false;
-                m_inflateStartTime = GetTime(); // visual timer for UI
-                break;
-            }
+        if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
+            // Start inflation, rope stays visible via DrawBullet() inflating branch
+            mon->BeginInflation();
+            m_isInflating      = true;
+            m_inflatingIdx     = static_cast<int>(i);
+            m_bullet.active    = false;           
+            m_inflateStartTime = GetTime();    
+            break;
         }
     }
 }
+
 
 // earth beneath a tile means "supported"; ground counts as support
 bool Game::TileIsSupported(int x, int y) const {
@@ -435,22 +441,44 @@ void Game::DrawMonsters() const {
 void Game::DrawBullet() const
 {
     const int t = GameConstants::Tile;
-    // If we're not inflating and bullet isn't active, nothing to draw
-    if (!m_isInflating && (!m_bullet.active || m_bullet.lastX < 0)) return;
-    Vector2 a{ m_player.X()*t + t*0.5f, m_player.Y()*t + t*0.5f };
+
+    const bool inflating =
+        m_isInflating && m_inflatingIdx >= 0 &&
+        m_inflatingIdx < (int)m_monsters.size();
+
+    // Check whether we have a valid endpoint from the projectile?
+    const bool hasTip = (m_bullet.lastX >= 0 && m_bullet.lastY >= 0);
+
+    // Checking if there is anything to draw
+    if (!inflating && !m_bullet.active && !(hasTip && m_bullet.ropeHold > 0.0f)) return;
+
+    const Vector2 a{ m_player.X()*t + t*0.5f, m_player.Y()*t + t*0.5f };
     Vector2 b{};
-    if (m_isInflating && m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
-        // While inflating, always draw to the monster being pumped
-        auto& mon = m_monsters[m_inflatingIdx];
+
+    if (inflating) {
+        const auto& mon = m_monsters[m_inflatingIdx];
         b = { mon->X()*t + t*0.5f, mon->Y()*t + t*0.5f };
-    } else {
-        if (m_bullet.lastX < 0) return;
+    }
+    
+    else if (m_bullet.active && hasTip) {
         b = { m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
+        }   
+        else if (hasTip && m_bullet.ropeHold > 0.0f) {
+            const float k = 1.0f - (m_bullet.ropeHold / m_bullet.ropeHoldMax); 
+            const Vector2 tip{ m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
+            b = { a.x + (tip.x - a.x) * (1.0f - k), a.y + (tip.y - a.y) * (1.0f - k) };
+            } 
+            else {
+        return;
     }
 
-    DrawLineEx(a, b, t * 0.25f, YELLOW);
+    // Thicker while inflating
+    const float ropeThickness = inflating ? (t * 0.28f) : (t * 0.18f);
+
+    DrawLineEx(a, b, ropeThickness, YELLOW);
     DrawCircleV(b, t * 0.15f, GOLD);
 }
+
 
 // draw rocks
 void Game::DrawRocks() const {
