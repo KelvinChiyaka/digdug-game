@@ -100,121 +100,124 @@ Game::~Game() {
 void Game::Update() {
     const float dt = GetFrameTime();
 
-    // --- Splash screen ---
-    if (m_state == ScreenState::Splash) {
-        if (m_input.HandleSplashInput()) {
-            m_lives = kStartLives;
-            m_score = 0;
-            ResetRound(); 
-        }
-        return;
+    switch (m_state) {
+        case ScreenState::Splash:    UpdateSplash();           return;
+        case ScreenState::GameOver:  UpdateGameOver();         return;
+        case ScreenState::Playing:   UpdatePlaying(dt);        return;
     }
+}
 
-    // --- Game over screen ---
-    if (m_state == ScreenState::GameOver) {
-        if (IsKeyPressed(KEY_R)) {
-            m_lives = kStartLives;
-            m_score = 0;
-            ResetRound();
-        }
-        return;
+void Game::UpdateSplash() {
+    if (m_input.HandleSplashInput()) {   // resets live + ResetRound()
+        m_lives = kStartLives;
+        m_score = 0;
+        ResetRound();
     }
+}
 
-    // --- Playing ---
+void Game::UpdateGameOver() {
+    if (IsKeyPressed(KEY_R)) {
+        m_lives = kStartLives;
+        m_score = 0;
+        ResetRound();
+    }
+}
+
+void Game::UpdatePlaying(float dt) {
     if (m_isInflating) {
-        if (!IsKeyDown(KEY_F)) {
-            if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size())
-                m_monsters[m_inflatingIdx]->CancelInflation();
+        HandleInflation(dt);
+    } else {
+        HandleMovementAndDigPoints();
+        HandleShootingAndHits(dt);
+    }
+
+    UpdateFruit(dt);
+    UpdateRocks(dt);
+}
+
+void Game::HandleInflation(float dt) {
+    if (!IsKeyDown(KEY_F)) {
+        if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size())
+            m_monsters[m_inflatingIdx]->CancelInflation();
+        m_isInflating = false;
+        m_inflatingIdx = -1;
+        m_bullet.active = false;
+        return;
+    }
+
+    if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
+        bool popped = m_monsters[m_inflatingIdx]->UpdateInflation(dt);
+        if (popped) {
+            AddScore(POINT_KILL);
+            m_monsters.erase(m_monsters.begin() + m_inflatingIdx);
             m_isInflating = false;
             m_inflatingIdx = -1;
             m_bullet.active = false;
-        } else {
-            if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
-                bool popped = m_monsters[m_inflatingIdx]->UpdateInflation(dt);
-                if (popped) {
-                    AddScore(POINT_KILL);
-                    m_monsters.erase(m_monsters.begin() + m_inflatingIdx);
-                    m_isInflating = false;
-                    m_inflatingIdx = -1;
-                    m_bullet.active = false;
-
-                    if (m_monsters.empty()) {
-                        m_state  = ScreenState::GameOver;
-                        m_result = GameResult::Won;
-                        return;
-                    }
-                }
-            } else {
-                m_isInflating = false;
-                m_inflatingIdx = -1;
-                m_bullet.active = false;
-            }
+            CheckWinAfterPop();
         }
     } else {
-        // Movement (may dig)
-        int prevX = m_player.X();
-        int prevY = m_player.Y();
-
-        m_input.UpdateAndMove(m_player, m_grid);
-
-        // Award dig points when we first step onto a tile that wasn't tunnel at round start
-        if (m_player.X() != prevX || m_player.Y() != prevY) {
-            const int cols = m_grid.Columns();
-            const int idx = m_player.Y() * cols + m_player.X();
-            if (idx >= 0 && idx < (int)m_visited.size()) {
-                if (m_grid.IsDug(m_player.X(), m_player.Y()) && m_visited[idx] == 0) {
-                    m_visited[idx] = 1;
-                    AddScore(POINT_DIG);
-                }
-            }
-        }
-
-        // Fire harpoon
-        if (!m_bullet.active && IsKeyPressed(KEY_F)) {
-            m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
-        }
-
-        // Advance harpoon & resolve hits (start inflation on contact)
-        if (m_bullet.active) {
-            m_bullet.Update(m_grid, dt);
-
-            if (m_bullet.active && m_bullet.lastX >= 0) {
-                for (std::size_t i = 0; i < m_monsters.size(); ++i) {
-                    auto& mon = m_monsters[i];
-                    if (mon->IsDead()) continue;
-                    if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
-                        mon->BeginInflation();
-                        m_isInflating  = true;
-                        m_inflatingIdx = static_cast<int>(i);
-                        m_inflateStartTime = GetTime();
-                        m_bullet.lastX = mon->X();
-                        m_bullet.lastY = mon->Y();
-                        break;
-                    }
-                }
-            }
-        }
+        // safety reset
+        m_isInflating = false;
+        m_inflatingIdx = -1;
+        m_bullet.active = false;
     }
+}
 
-    // Other monsters move
-    for (std::size_t i = 0; i < m_monsters.size(); ++i) {
-        if ((int)i == m_inflatingIdx) continue;
-        if (m_monsters[i]->IsDead()) continue;
-        m_monsters[i]->Update(m_grid, m_player.X(), m_player.Y(), dt);
+void Game::CheckWinAfterPop() {
+    if (m_monsters.empty()) {
+        m_state  = ScreenState::GameOver;
+        m_result = GameResult::Won;
     }
+}
 
-    // Fruit timing + pickup
-    UpdateFruit(dt);
-    UpdateRocks(dt);
+void Game::HandleMovementAndDigPoints() {
+    const int prevX = m_player.X();
+    const int prevY = m_player.Y();
 
-    // Lose if a monster touches the player
-    for (const auto& m : m_monsters) {
-        if (!m->IsDead() && m->X() == m_player.X() && m->Y() == m_player.Y()) {
-            LoseLife();
-            return;
+    m_input.UpdateAndMove(m_player, m_grid);
+
+    // Award dig points when first visiting a dug tile
+    if (m_player.X() != prevX || m_player.Y() != prevY) {
+        const int cols = m_grid.Columns();
+        const int idx = m_player.Y() * cols + m_player.X();
+        if (idx >= 0 && idx < (int)m_visited.size()) {
+            if (m_grid.IsDug(m_player.X(), m_player.Y()) && m_visited[idx] == 0) {
+                m_visited[idx] = 1;
+                AddScore(POINT_DIG);
+            }
         }
     }
 }
+
+void Game::HandleShootingAndHits(float dt) {
+    // Fire
+    if (!m_bullet.active && IsKeyPressed(KEY_F)) {
+        m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
+    }
+
+    // Advance & resolve
+    if (!m_bullet.active) return;
+
+    m_bullet.Update(m_grid, dt);
+
+    if (m_bullet.active && m_bullet.lastX >= 0) {
+        for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+            auto& mon = m_monsters[i];
+            if (mon->IsDead()) continue;
+
+            if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
+                // start inflation
+                mon->BeginInflation();
+                m_isInflating = true;
+                m_inflatingIdx = static_cast<int>(i);
+                m_bullet.active = false;
+                m_inflateStartTime = GetTime(); // visual timer for UI, already tracked
+                break;
+            }
+        }
+    }
+}
+
 
 // earth beneath a tile means "supported"; ground counts as support
 bool Game::TileIsSupported(int x, int y) const {
