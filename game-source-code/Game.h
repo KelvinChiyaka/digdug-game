@@ -58,6 +58,16 @@ private:
     void ResetRound();
     void LoseLife();
 
+    void UpdateSplash();
+    void UpdateGameOver();
+    void UpdatePlaying(float dt);
+
+    // Playing sub-steps
+    void HandleInflation(float dt);
+    void HandleMovementAndDigPoints();
+    void HandleShootingAndHits(float dt);
+    void CheckWinAfterPop();   // if all monsters gone -> win
+
     // Inflation (kept)
     bool   m_isInflating = false;
     int    m_inflatingIdx = -1;
