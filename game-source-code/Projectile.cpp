@@ -39,5 +39,12 @@ void Projectile::Update(EarthGrid& grid, float dt) {
 
         x = nx; y = ny;
         lastX = x; lastY = y;
+        traveled += 1; 
+
+        // Stop if it has traveled the max range
+        if (traveled >= maxRangeTiles) {
+            active = false;
+            break;
+        }
     }
 }

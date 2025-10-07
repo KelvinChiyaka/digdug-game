@@ -434,11 +434,19 @@ void Game::DrawMonsters() const {
 
 void Game::DrawBullet() const
 {
-    if (!m_bullet.active || m_bullet.lastX < 0) return;
-
     const int t = GameConstants::Tile;
+    // If we're not inflating and bullet isn't active, nothing to draw
+    if (!m_isInflating && (!m_bullet.active || m_bullet.lastX < 0)) return;
     Vector2 a{ m_player.X()*t + t*0.5f, m_player.Y()*t + t*0.5f };
-    Vector2 b{ m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
+    Vector2 b{};
+    if (m_isInflating && m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
+        // While inflating, always draw to the monster being pumped
+        auto& mon = m_monsters[m_inflatingIdx];
+        b = { mon->X()*t + t*0.5f, mon->Y()*t + t*0.5f };
+    } else {
+        if (m_bullet.lastX < 0) return;
+        b = { m_bullet.lastX*t + t*0.5f, m_bullet.lastY*t + t*0.5f };
+    }
 
     DrawLineEx(a, b, t * 0.25f, YELLOW);
     DrawCircleV(b, t * 0.15f, GOLD);

@@ -15,11 +15,16 @@ struct Projectile {
     int   lastX = -1, lastY = -1; // most recently occupied tile
     float acc   = 0.0f;           // movement accumulator (tiles)
 
+    // Limiting the range of the harpoon that it can shoot
+    int   maxRangeTiles = 4; 
+    int   traveled = 0;
+
     void Fire(int sx, int sy, Direction d) {
         active = true;
         x = sx; y = sy; dir = d;
         lastX = -1; lastY = -1;
         acc = 0.0f;
+        traveled = 0;
     }
 
     void Update(EarthGrid& grid, float dt);
