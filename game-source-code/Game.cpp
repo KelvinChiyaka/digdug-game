@@ -69,14 +69,14 @@ Game::Game()
     int sx = m_player.X() + 1, sy = m_player.Y();
     if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
     if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
-    m_monsters.emplace_back(std::make_unique<ChaserMonster>(sx, sy, 2.5f));
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(sx, sy, 4.0f));
 
     int mx1 = GameConstants::Columns - 4, my1 = 3;
     int mx2 = 4, my2 = GameConstants::Rows - 5;
     if (m_grid.InBounds(mx1,my1)) m_grid.Dig(mx1,my1);
     if (m_grid.InBounds(mx2,my2)) m_grid.Dig(mx2,my2);
-    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 2.0f));
-    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 1.8f));
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 3.8f));
+    m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 3.6f));
     // scoring
     LoadHighScore();
     // fruit placement (centre tile)
@@ -115,11 +115,20 @@ void Game::UpdateSplash() {
     }
 }
 
-void Game::UpdateGameOver() {
-    if (IsKeyPressed(KEY_R)) {
-        m_lives = kStartLives;
-        m_score = 0;
-        ResetRound();
+void Game::UpdateMonsters(float dt) {
+    for (std::size_t i = 0; i < m_monsters.size(); ++i) {
+        if ((int)i == m_inflatingIdx) continue;
+        if (m_monsters[i]->IsDead()) continue;
+        m_monsters[i]->Update(m_grid, m_player.X(), m_player.Y(), dt);
+    }
+}
+
+void Game::CheckPlayerMonsterCollision() {
+    for (const auto& m : m_monsters) {
+        if (!m->IsDead() && m->X() == m_player.X() && m->Y() == m_player.Y()) {
+            LoseLife();
+            return;
+        }
     }
 }
 
@@ -131,8 +140,18 @@ void Game::UpdatePlaying(float dt) {
         HandleShootingAndHits(dt);
     }
 
+    UpdateMonsters(dt);          
     UpdateFruit(dt);
     UpdateRocks(dt);
+    CheckPlayerMonsterCollision(); 
+}
+
+void Game::UpdateGameOver() {
+    if (IsKeyPressed(KEY_R)) {
+        m_lives = kStartLives;
+        m_score = 0;
+        ResetRound();
+    }
 }
 
 void Game::HandleInflation(float dt) {
@@ -211,13 +230,12 @@ void Game::HandleShootingAndHits(float dt) {
                 m_isInflating = true;
                 m_inflatingIdx = static_cast<int>(i);
                 m_bullet.active = false;
-                m_inflateStartTime = GetTime(); // visual timer for UI, already tracked
+                m_inflateStartTime = GetTime(); // visual timer for UI
                 break;
             }
         }
     }
 }
-
 
 // earth beneath a tile means "supported"; ground counts as support
 bool Game::TileIsSupported(int x, int y) const {
@@ -538,7 +556,7 @@ void Game::ResetRound()
 
     // Spawn the same-tunnel monster
     m_monsters.clear();
-    m_monsters.push_back(std::make_unique<ChaserMonster>(sameX, startRow, 1.6f));
+    m_monsters.push_back(std::make_unique<ChaserMonster>(sameX, startRow, 3.0f));
 
     //  Spawn THREE more monsters in small pocket tunnels elsewhere
     auto farEnough = [&](int x, int y) {
@@ -559,7 +577,7 @@ void Game::ResetRound()
         const int halfLen = 2; // 5-tile pocket
         DigSpan(m_grid, mx, my, horizontal, halfLen);
 
-        m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 1.6f));
+        m_monsters.push_back(std::make_unique<ChaserMonster>(mx, my, 3.0f));
     }
 
     SpawnInitialRocks();

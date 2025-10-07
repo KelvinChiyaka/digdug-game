@@ -67,6 +67,8 @@ private:
     void HandleMovementAndDigPoints();
     void HandleShootingAndHits(float dt);
     void CheckWinAfterPop();   // if all monsters gone -> win
+    void UpdateMonsters(float dt);
+    void CheckPlayerMonsterCollision();
 
     // Inflation (kept)
     bool   m_isInflating = false;
