@@ -142,36 +142,128 @@ int PlayerY() const noexcept { return m_player.Y(); }
  * @return true if the earth texture was loaded successfully.
  */
 bool HasEarthTexture()   const noexcept { return m_hasEarthTexture; }
+
+/**
+ * @brief Read-only access to the earth texture.
+ * @return Constant reference to the earth Texture2D.
+ * @pre HasEarthTexture() must be true.
+ */
 const Texture2D& EarthTexture()   const { return m_earthTexture; }
 
+/**
+ * @brief Whether the player texture is available.
+ * @return true if the player texture was loaded successfully.
+ */
 bool HasPlayerTexture()  const noexcept { return m_hasPlayerTexture; }
+
+/**
+ * @brief Read-only access to the player texture.
+ * @return Constant reference to the player Texture2D.
+ * @pre HasPlayerTexture() must be true.
+ */
 const Texture2D& PlayerTexture()  const { return m_playerTexture; }
 
+/**
+ * @brief Whether the red monster texture is available.
+ * @return true if the red monster texture was loaded successfully.
+ */
 bool HasRedTexture()     const noexcept { return m_hasRedTexture; }
+
+/**
+ * @brief Read-only access to the red monster texture.
+ * @return Constant reference to the red monster Texture2D.
+ * @pre HasRedTexture() must be true.
+ */
 const Texture2D& RedMonsterTexture() const { return m_redMonsterTexture; }
 
+/**
+ * @brief Whether the fruit texture is available.
+ * @return true if the fruit texture was loaded successfully.
+ */
 bool HasFruitTexture()   const noexcept { return m_hasFruitTexture; }
+
+/**
+ * @brief Read-only access to the fruit texture.
+ * @return Constant reference to the fruit Texture2D.
+ * @pre HasFruitTexture() must be true.
+ */
 const Texture2D& FruitTexture()   const { return m_fruitTexture; }
 
+/**
+ * @brief Whether the rock texture is available.
+ * @return true if the rock texture was loaded successfully.
+ */
 bool HasRockTexture()    const noexcept { return m_hasRockTexture; }
+
+/**
+ * @brief Read-only access to the rock texture.
+ * @return Constant reference to the rock Texture2D.
+ * @pre HasRockTexture() must be true.
+ */
 const Texture2D& RockTexture()    const { return m_rockTexture; }
 
-// Monsters, bullet , inflation
+/**
+ * @brief Read-only access to all active monsters.
+ * @return Constant reference to the vector of unique_ptr<Monster>.
+ */
 const std::vector<std::unique_ptr<Monster>>& Monsters() const noexcept { return m_monsters; }
+
+/**
+ * @brief Read-only view of the harpoon projectile.
+ * @return Constant reference to the Projectile state.
+ */
 const Projectile& Bullet() const noexcept { return m_bullet; }
 
+/**
+ * @brief Whether the player is currently inflating a monster.
+ * @return true if inflation is in progress.
+ */
 bool   IsInflating()        const noexcept { return m_isInflating; }
+
+/**
+ * @brief Index of the monster currently being inflated.
+ * @return Zero-based index into Monsters(), or -1 if none.
+ */
 int    InflatingIndex()     const noexcept { return m_inflatingIdx; }
+
+/**
+ * @brief Timestamp when the current inflation started.
+ * @return Wall-clock time (seconds) at inflation start.
+ */
 double InflateStartTime()   const noexcept { return m_inflateStartTime; }
+
+/**
+ * @brief Visual duration used for the “inflate to pop” effect.
+ * @return Time in seconds for the inflation visual to reach pop.
+ */
 float  TimeToPopVis()       const noexcept { return m_timeToPopVis; }
 
-// Fruit read-only
+/**
+ * @brief Whether the bonus fruit is currently visible.
+ * @return true if fruit is active on the grid.
+ */
 bool FruitActive() const noexcept { return m_fruitActive; }
+
+/**
+ * @brief Fruit x-coordinate (tile units).
+ * @return X tile position of the fruit.
+ */
 int  FruitX()      const noexcept { return m_fruitX; }
+
+/**
+ * @brief Fruit y-coordinate (tile units).
+ * @return Y tile position of the fruit.
+ */
 int  FruitY()      const noexcept { return m_fruitY; }
 
-// Rocks read-only
+/**
+ * @brief Read-only access to all rocks.
+ * @return Constant reference to the vector of Rock.
+ */
 const std::vector<Rock>& Rocks() const noexcept { return m_rocks; }
+
+
+    // Non-copyable (owns textures/resources).
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 
