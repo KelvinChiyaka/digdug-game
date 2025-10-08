@@ -1,3 +1,8 @@
+/**
+ * @file Renderer.cpp
+ * @brief Implements drawing of the world, entities, HUD, and screen overlays.
+ */
+
 #include "Renderer.h"
 #include "Game.h"
 #include "EarthGrid.h"
