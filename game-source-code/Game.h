@@ -40,11 +40,57 @@ public:
 
     void Update();
     void Draw() const;
+    // Read-only interface for Renderer presentation layer
+ScreenState State()     const noexcept { return m_state; }
+GameResult  Result()    const noexcept { return m_result; }
+
+int  Score()     const noexcept { return m_score; }
+int  HighScore() const noexcept { return m_highScore; }
+int  Lives()     const noexcept { return m_lives; }
+
+const EarthGrid& Grid() const noexcept { return m_grid; }
+
+// Player view
+int PlayerX() const noexcept { return m_player.X(); }
+int PlayerY() const noexcept { return m_player.Y(); }
+
+// Textures (earth / player / monsters / fruit / rock)
+bool HasEarthTexture()   const noexcept { return m_hasEarthTexture; }
+const Texture2D& EarthTexture()   const { return m_earthTexture; }
+
+bool HasPlayerTexture()  const noexcept { return m_hasPlayerTexture; }
+const Texture2D& PlayerTexture()  const { return m_playerTexture; }
+
+bool HasRedTexture()     const noexcept { return m_hasRedTexture; }
+const Texture2D& RedMonsterTexture() const { return m_redMonsterTexture; }
+
+bool HasFruitTexture()   const noexcept { return m_hasFruitTexture; }
+const Texture2D& FruitTexture()   const { return m_fruitTexture; }
+
+bool HasRockTexture()    const noexcept { return m_hasRockTexture; }
+const Texture2D& RockTexture()    const { return m_rockTexture; }
+
+// Monsters, bullet , inflation
+const std::vector<std::unique_ptr<Monster>>& Monsters() const noexcept { return m_monsters; }
+const Projectile& Bullet() const noexcept { return m_bullet; }
+
+bool   IsInflating()        const noexcept { return m_isInflating; }
+int    InflatingIndex()     const noexcept { return m_inflatingIdx; }
+double InflateStartTime()   const noexcept { return m_inflateStartTime; }
+float  TimeToPopVis()       const noexcept { return m_timeToPopVis; }
+
+// Fruit read-only
+bool FruitActive() const noexcept { return m_fruitActive; }
+int  FruitX()      const noexcept { return m_fruitX; }
+int  FruitY()      const noexcept { return m_fruitY; }
+
+// Rocks read-only
+const std::vector<Rock>& Rocks() const noexcept { return m_rocks; }
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 
 private:
-    friend class Renderer;
+   friend class Renderer;
 
     // Round / life
     void ResetRound();
