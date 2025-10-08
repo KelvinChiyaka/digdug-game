@@ -103,9 +103,9 @@ public:
     bool IsTunnel(int x, int y) const { return IsDug(x, y); }
 
 private:
-    int m_cols;                      // Number of columns.
-    int m_rows;                      // Number of rows. 
-    std::vector<Cell> m_cells;       // Row-major storage of cells.
+    int m_cols;                      ///< Number of columns.
+    int m_rows;                      ///< Number of rows. 
+    std::vector<Cell> m_cells;       ///< Row-major storage of cells.
 
     /**
      * @brief Flattens (x,y) to an index in @ref m_cells.
