@@ -412,6 +412,9 @@ void Game::Draw() const noexcept {
     m_renderer.Draw(*this);
 }
 
+/**
+ * @brief Reset a round (grid, player, monsters, rocks, visited, fruit schedule).
+ */
 void Game::ResetRound()
 {
     //  State
@@ -481,6 +484,9 @@ void Game::ResetRound()
     }
 }
 
+/**
+ * @brief Decrement life, update high score, and either reset or end the game.
+ */
 void Game::LoseLife()
 {
     if (m_lives > 0) --m_lives;
@@ -492,7 +498,13 @@ void Game::LoseLife()
     }
     ResetRound();
 }
+
 // ----------------------- score / highscore -----------------------
+
+/**
+ * @brief Add points and persist high score if improved.
+ * @param pts Points to add (>=0).
+ */
 void Game::AddScore(int pts)
 {
     m_score += pts;
@@ -501,6 +513,10 @@ void Game::AddScore(int pts)
         SaveHighScore();
     }
 }
+
+/**
+ * @brief Load high score from disk (best-effort).
+ */
 void Game::LoadHighScore()
 {
     std::ifstream in("highscore.txt");
@@ -512,12 +528,22 @@ void Game::LoadHighScore()
         m_highScore = 0;
     }
 }
+
+/**
+ * @brief Save high score to disk (best-effort).
+ */
 void Game::SaveHighScore() const
 {
     std::ofstream out("highscore.txt", std::ios::trunc);
     if (out) out << m_highScore;
 }
+
 // ----------------------- fruit logic -----------------------
+
+/**
+ * @brief Step fruit spawn/despawn timers and resolve pick-ups.
+ * @param dt Delta time (unused).
+ */
 void Game::UpdateFruit(float)
 {
     const double now = GetTime();
@@ -536,13 +562,20 @@ void Game::UpdateFruit(float)
         ScheduleNextFruit(now);
     }
 }
+
+/**
+ * @brief Randomize the next fruit spawn time after [min,max] seconds.
+ * @param now Current time.
+ */
 void Game::ScheduleNextFruit(double now)
 {
     int delay = GetRandomValue(FRUIT_RESPAWN_MIN_SEC, FRUIT_RESPAWN_MAX_SEC);
     m_nextFruitSpawnTime = now + (double)delay;
 }
 
-// place a handful of rocks on earth with earth beneath them
+/**
+ * @brief Spawn a handful of initial rocks on valid earth with earth beneath.
+ */
 void Game::SpawnInitialRocks() {
     m_rocks.clear();
 
@@ -569,6 +602,10 @@ void Game::SpawnInitialRocks() {
 }
 
 // ----------------------- visited / digging -----------------------
+
+/**
+ * @brief Initialize m_visited from the current tunnels so only new digs score.
+ */
 void Game::InitVisitedFromGrid()
 {
     const int cols = m_grid.Columns();
