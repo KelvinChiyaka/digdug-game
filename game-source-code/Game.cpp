@@ -329,7 +329,7 @@ void Game::UpdateRocks(float dt) {
     m_rocks.end());
 }
 
-void Game::Draw() const {
+void Game::Draw() const noexcept {
     m_renderer.Draw(*this);
 }
 

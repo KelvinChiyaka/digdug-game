@@ -8,6 +8,8 @@
 namespace {
     constexpr int DX[4] = { 1, -1, 0, 0 };
     constexpr int DY[4] = { 0, 0, 1, -1 };
+
+    inline int idx(int x, int y, int cols) noexcept { return y * cols + x; }
 }
 
 void ChaserMonster::PlanPath(EarthGrid& grid, int targetX, int targetY) {

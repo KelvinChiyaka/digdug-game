@@ -39,7 +39,7 @@ public:
     ~Game();
 
     void Update();
-    void Draw() const;
+    void Draw() const noexcept;
     // Read-only interface for Renderer presentation layer
 ScreenState State()     const noexcept { return m_state; }
 GameResult  Result()    const noexcept { return m_result; }

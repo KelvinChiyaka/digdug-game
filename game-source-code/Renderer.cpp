@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-void Renderer::Draw(const Game& game) const {
+void Renderer::Draw(const Game& game) const noexcept {
     BeginDrawing();
     ClearBackground(BLACK);
 
@@ -21,7 +21,7 @@ void Renderer::Draw(const Game& game) const {
     EndDrawing();
 }
 
-void Renderer::DrawSplash(const Game& game) const {
+void Renderer::DrawSplash(const Game& game) const noexcept {
     DrawText("DIG DUG - Final Submission", 40, 60, 38, RAYWHITE);
     DrawText("Press ENTER/SPACE to start", 60, 240, 20, RAYWHITE);
     DrawText("Move: Arrows   Fire: F   Restart: R", 60, 270, 20, RAYWHITE);
@@ -29,7 +29,7 @@ void Renderer::DrawSplash(const Game& game) const {
     DrawText("Rocks can crush both Dig Dug and monsters", 60, 330, 20, RAYWHITE);
 }
 
-void Renderer::DrawWorld(const Game& game) const {
+void Renderer::DrawWorld(const Game& game) const noexcept {
     DrawGrid(game);
     DrawPlayer(game);
     DrawMonsters(game);
@@ -40,7 +40,7 @@ void Renderer::DrawWorld(const Game& game) const {
     DrawRocks(game);
 }
 
-void Renderer::DrawGrid(const Game& game) const {
+void Renderer::DrawGrid(const Game& game) const noexcept {
     const auto& grid = game.Grid();
     const int cols = grid.Columns();
     const int rows = grid.Rows();
@@ -73,7 +73,7 @@ void Renderer::DrawGrid(const Game& game) const {
     }
 }
 
-void Renderer::DrawPlayer(const Game& game) const {
+void Renderer::DrawPlayer(const Game& game) const noexcept {
     const int t  = GameConstants::Tile;
     const int px = game.PlayerX() * t;
     const int py = game.PlayerY() * t;
@@ -88,7 +88,7 @@ void Renderer::DrawPlayer(const Game& game) const {
     }
 }
 
-void Renderer::DrawMonsters(const Game& game) const {
+void Renderer::DrawMonsters(const Game& game) const noexcept {
     const int t = GameConstants::Tile;
     const auto& monsters = game.Monsters();
     const bool inflating = game.IsInflating();
@@ -125,7 +125,7 @@ void Renderer::DrawMonsters(const Game& game) const {
     }
 }
 
-void Renderer::DrawBullet(const Game& game) const {
+void Renderer::DrawBullet(const Game& game) const noexcept {
     const int t = GameConstants::Tile;
 
     const bool inflating = game.IsInflating();
@@ -157,7 +157,7 @@ void Renderer::DrawBullet(const Game& game) const {
     DrawCircleV(b, t * 0.15f, GOLD);
 }
 
-void Renderer::DrawLives(const Game& game) const {
+void Renderer::DrawLives(const Game& game) const noexcept {
     const int lives = game.Lives();
     if (lives <= 0) return;
 
@@ -178,13 +178,13 @@ void Renderer::DrawLives(const Game& game) const {
     }
 }
 
-void Renderer::DrawScore(const Game& game) const {
+void Renderer::DrawScore(const Game& game) const noexcept{
     const int pad = 10, fs = 22;
     DrawText(TextFormat("SCORE: %d", game.Score()), pad, pad, fs, RAYWHITE);
     DrawText(TextFormat("HI: %d", game.HighScore()), pad, pad + fs + 4, 20, GOLD);
 }
 
-void Renderer::DrawFruit(const Game& game) const {
+void Renderer::DrawFruit(const Game& game) const noexcept {
     if (!game.FruitActive()) return;
     const int t = GameConstants::Tile;
     const int px = game.FruitX() * t;
@@ -200,7 +200,7 @@ void Renderer::DrawFruit(const Game& game) const {
     }
 }
 
-void Renderer::DrawRocks(const Game& game) const {
+void Renderer::DrawRocks(const Game& game) const noexcept{
     const int t = GameConstants::Tile;
     const auto& rocks = game.Rocks();
 
@@ -222,7 +222,7 @@ void Renderer::DrawRocks(const Game& game) const {
     }
 }
 
-void Renderer::DrawGameOver(const Game& game) const {
+void Renderer::DrawGameOver(const Game& game) const noexcept {
     const char* msg = (game.Result() == GameResult::Won) ? "YOU WIN!" : "GAME OVER!";
     int fontSize = 32;
     int w = MeasureText(msg, fontSize);

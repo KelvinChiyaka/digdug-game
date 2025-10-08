@@ -12,20 +12,21 @@ class DigDug;
 class Renderer {
 public:
     Renderer() = default;
-    void Draw(const Game& game) const;
+
+    void Draw(const Game& game) const noexcept;
 
 private:
-    void DrawSplash(const Game& game) const;
-    void DrawWorld(const Game& game) const;
-    void DrawGrid(const Game& game) const;
-    void DrawPlayer(const Game& game) const;
-    void DrawMonsters(const Game& game) const;
-    void DrawBullet(const Game& game) const;
-    void DrawLives(const Game& game) const;
-    void DrawScore(const Game& game) const;
-    void DrawFruit(const Game& game) const;
-    void DrawGameOver(const Game& game) const;
-    void DrawRocks(const Game& game) const;
+    void DrawSplash(const Game& game)   const noexcept;
+    void DrawWorld(const Game& game)    const noexcept;
+    void DrawGrid(const Game& game)     const noexcept;
+    void DrawPlayer(const Game& game)   const noexcept;
+    void DrawMonsters(const Game& game) const noexcept;
+    void DrawBullet(const Game& game)   const noexcept;
+    void DrawLives(const Game& game)    const noexcept;
+    void DrawScore(const Game& game)    const noexcept;
+    void DrawFruit(const Game& game)    const noexcept;
+    void DrawRocks(const Game& game) const noexcept;
+    void DrawGameOver(const Game& game) const noexcept;
 };
 
 #endif /* RENDERER */

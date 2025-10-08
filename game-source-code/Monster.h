@@ -12,7 +12,6 @@ class Monster {
 public:
     virtual ~Monster() = default;
     Monster(int x, int y, float tilesPerSecond = 2.0f);
-    void KillInstant() { m_state = MState::Dead; }
 
     // Position
     int X() const noexcept { return m_x; }
@@ -59,6 +58,8 @@ private:
     void rebuildPath(EarthGrid& grid, int targetX, int targetY) noexcept;
     bool canStepToTunnel(const EarthGrid& grid, int nx, int ny) const noexcept;
     void advanceOneStep(); // consume the next path tile
+    void KillInstant() noexcept { m_state = MState::Dead; }
+    friend class Game; // allow Game to rock-crush monsters
 };
 
 #endif /* MONSTER */
