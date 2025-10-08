@@ -1,19 +1,20 @@
 #include "Renderer.h"
-#include "Game.h"          
+#include "Game.h"
 #include "EarthGrid.h"
 #include "Monster.h"
-#include "raylib-cpp.hpp"  
+#include "raylib-cpp.hpp"
 #include <algorithm>
+#include <cmath>
 
 void Renderer::Draw(const Game& game) const {
     BeginDrawing();
     ClearBackground(BLACK);
 
-    if (game.m_state == ScreenState::Splash)
+    if (game.State() == ScreenState::Splash) {
         DrawSplash(game);
-    else {
+    } else {
         DrawWorld(game);
-        if (game.m_state == ScreenState::GameOver)
+        if (game.State() == ScreenState::GameOver)
             DrawGameOver(game);
     }
 
@@ -40,7 +41,7 @@ void Renderer::DrawWorld(const Game& game) const {
 }
 
 void Renderer::DrawGrid(const Game& game) const {
-    const auto& grid = game.m_grid;
+    const auto& grid = game.Grid();
     const int cols = grid.Columns();
     const int rows = grid.Rows();
     const int t    = GameConstants::Tile;
@@ -48,8 +49,9 @@ void Renderer::DrawGrid(const Game& game) const {
     const float gridW = cols * (float)t;
     const float gridH = rows * (float)t;
 
-    const float sxPerPx = game.m_hasEarthTexture ? (game.m_earthTexture.width / gridW) : 1.0f;
-    const float syPerPx = game.m_hasEarthTexture ? (game.m_earthTexture.height / gridH) : 1.0f;
+    const bool hasEarth = game.HasEarthTexture();
+    const float sxPerPx = hasEarth ? (game.EarthTexture().width  / gridW) : 1.0f;
+    const float syPerPx = hasEarth ? (game.EarthTexture().height / gridH) : 1.0f;
 
     for (std::size_t i = 0; i < grid.Count(); ++i) {
         int x  = (int)(i % cols);
@@ -58,10 +60,10 @@ void Renderer::DrawGrid(const Game& game) const {
         int py = y * t;
 
         if (grid.Get(x, y) == Cell::Earth) {
-            if (game.m_hasEarthTexture) {
+            if (hasEarth) {
                 Rectangle src{ px * sxPerPx, py * syPerPx, t * sxPerPx, t * syPerPx };
                 Rectangle dst{ (float)px, (float)py, (float)t, (float)t };
-                DrawTexturePro(game.m_earthTexture, src, dst, {0,0}, 0.0f, WHITE);
+                DrawTexturePro(game.EarthTexture(), src, dst, {0,0}, 0.0f, WHITE);
             } else {
                 DrawRectangle(px, py, t, t, Color{139,69,19,255});
             }
@@ -73,13 +75,14 @@ void Renderer::DrawGrid(const Game& game) const {
 
 void Renderer::DrawPlayer(const Game& game) const {
     const int t  = GameConstants::Tile;
-    const int px = game.m_player.X() * t;
-    const int py = game.m_player.Y() * t;
+    const int px = game.PlayerX() * t;
+    const int py = game.PlayerY() * t;
 
-    if (game.m_hasPlayerTexture) {
-        Rectangle src{0, 0, (float)game.m_playerTexture.width, (float)game.m_playerTexture.height};
+    if (game.HasPlayerTexture()) {
+        const Texture2D& tex = game.PlayerTexture();
+        Rectangle src{0, 0, (float)tex.width, (float)tex.height};
         Rectangle dst{(float)px, (float)py, (float)t, (float)t};
-        DrawTexturePro(game.m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
+        DrawTexturePro(tex, src, dst, {0,0}, 0.0f, WHITE);
     } else {
         DrawCircle(px + t/2, py + t/2, (float)t * 0.4f, SKYBLUE);
     }
@@ -87,28 +90,33 @@ void Renderer::DrawPlayer(const Game& game) const {
 
 void Renderer::DrawMonsters(const Game& game) const {
     const int t = GameConstants::Tile;
-    for (std::size_t i = 0; i < game.m_monsters.size(); ++i) {
-        const auto& mon = game.m_monsters[i];
+    const auto& monsters = game.Monsters();
+    const bool inflating = game.IsInflating();
+    const int  inflIdx   = game.InflatingIndex();
+
+    for (std::size_t i = 0; i < monsters.size(); ++i) {
+        const auto& mon = monsters[i];
         if (mon->IsDead()) continue;
 
         const int px = mon->X() * t;
         const int py = mon->Y() * t;
 
         float scale = 1.0f;
-        if (game.m_isInflating && (int)i == game.m_inflatingIdx) {
-            double elapsed = GetTime() - game.m_inflateStartTime;
-            float p = (float)(elapsed / game.m_timeToPopVis);
+        if (inflating && (int)i == inflIdx) {
+            double elapsed = GetTime() - game.InflateStartTime();
+            float p = (float)(elapsed / game.TimeToPopVis());
             p = std::clamp(p, 0.0f, 1.0f);
             float eased = p * p * (3.0f - 2.0f * p);
             scale = 2.0f + 0.6f * eased + 0.05f * std::sin(GetTime() * 12.0);
         }
 
-        if (game.m_hasRedTexture) {
-            Rectangle src{0, 0, (float)game.m_redMonsterTexture.width, (float)game.m_redMonsterTexture.height};
+        if (game.HasRedTexture()) {
+            const Texture2D& tex = game.RedMonsterTexture();
+            Rectangle src{0, 0, (float)tex.width, (float)tex.height};
             float w = t * scale;
             float h = t * scale;
             Rectangle dst{ px + (t - w)*0.5f, py + (t - h)*0.5f, w, h };
-            DrawTexturePro(game.m_redMonsterTexture, src, dst, {0,0}, 0.0f, WHITE);
+            DrawTexturePro(tex, src, dst, {0,0}, 0.0f, WHITE);
         } else {
             float w = t * scale;
             float h = t * scale;
@@ -119,26 +127,30 @@ void Renderer::DrawMonsters(const Game& game) const {
 
 void Renderer::DrawBullet(const Game& game) const {
     const int t = GameConstants::Tile;
-    const bool inflating =
-        game.m_isInflating && game.m_inflatingIdx >= 0 &&
-        game.m_inflatingIdx < (int)game.m_monsters.size();
 
-    const bool hasTip = (game.m_bullet.lastX >= 0 && game.m_bullet.lastY >= 0);
-    if (!inflating && !game.m_bullet.active && !(hasTip && game.m_bullet.ropeHold > 0.0f)) return;
+    const bool inflating = game.IsInflating();
+    const int  inflIdx   = game.InflatingIndex();
+    const auto& monsters = game.Monsters();
+    const auto& bullet   = game.Bullet();
 
-    const Vector2 a{ game.m_player.X()*t + t*0.5f, game.m_player.Y()*t + t*0.5f };
+    const bool hasTip = (bullet.lastX >= 0 && bullet.lastY >= 0);
+    if (!inflating && !bullet.active && !(hasTip && bullet.ropeHold > 0.0f)) return;
+
+    const Vector2 a{ game.PlayerX()*t + t*0.5f, game.PlayerY()*t + t*0.5f };
     Vector2 b{};
 
-    if (inflating) {
-        const auto& mon = game.m_monsters[game.m_inflatingIdx];
-        b = { mon->X()*t + t*0.5f, mon->Y()*t + t*0.5f };
-    } else if (game.m_bullet.active && hasTip) {
-        b = { game.m_bullet.lastX*t + t*0.5f, game.m_bullet.lastY*t + t*0.5f };
-    } else if (hasTip && game.m_bullet.ropeHold > 0.0f) {
-        const float k = 1.0f - (game.m_bullet.ropeHold / game.m_bullet.ropeHoldMax);
-        const Vector2 tip{ game.m_bullet.lastX*t + t*0.5f, game.m_bullet.lastY*t + t*0.5f };
+    if (inflating && inflIdx >= 0 && inflIdx < (int)monsters.size()) {
+        const auto& mon = *monsters[inflIdx];
+        b = { mon.X()*t + t*0.5f, mon.Y()*t + t*0.5f };
+    } else if (bullet.active && hasTip) {
+        b = { bullet.lastX*t + t*0.5f, bullet.lastY*t + t*0.5f };
+    } else if (hasTip && bullet.ropeHold > 0.0f) {
+        const float k = 1.0f - (bullet.ropeHold / bullet.ropeHoldMax); // 0→1
+        const Vector2 tip{ bullet.lastX*t + t*0.5f, bullet.lastY*t + t*0.5f };
         b = { a.x + (tip.x - a.x) * (1.0f - k), a.y + (tip.y - a.y) * (1.0f - k) };
-    } else return;
+    } else {
+        return;
+    }
 
     const float ropeThickness = inflating ? (t * 0.28f) : (t * 0.18f);
     DrawLineEx(a, b, ropeThickness, YELLOW);
@@ -146,17 +158,20 @@ void Renderer::DrawBullet(const Game& game) const {
 }
 
 void Renderer::DrawLives(const Game& game) const {
-    if (game.m_lives <= 0) return;
+    const int lives = game.Lives();
+    if (lives <= 0) return;
+
     const int t = GameConstants::Tile;
     const int pad = 10, gap = 6;
     const int icon = (int)(t * 0.8f), y = pad;
 
-    for (int i = 0; i < game.m_lives; ++i) {
+    for (int i = 0; i < lives; ++i) {
         int x = GameConstants::ScreenW - pad - (i+1)*icon - i*gap;
-        if (game.m_hasPlayerTexture) {
-            Rectangle src{0, 0, (float)game.m_playerTexture.width, (float)game.m_playerTexture.height};
+        if (game.HasPlayerTexture()) {
+            const Texture2D& tex = game.PlayerTexture();
+            Rectangle src{0, 0, (float)tex.width, (float)tex.height};
             Rectangle dst{(float)x, (float)y, (float)icon, (float)icon};
-            DrawTexturePro(game.m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
+            DrawTexturePro(tex, src, dst, {0,0}, 0.0f, WHITE);
         } else {
             DrawCircle(x + icon/2, y + icon/2, icon * 0.4f, SKYBLUE);
         }
@@ -165,20 +180,21 @@ void Renderer::DrawLives(const Game& game) const {
 
 void Renderer::DrawScore(const Game& game) const {
     const int pad = 10, fs = 22;
-    DrawText(TextFormat("SCORE: %d", game.m_score), pad, pad, fs, RAYWHITE);
-    DrawText(TextFormat("HI: %d", game.m_highScore), pad, pad + fs + 4, 20, GOLD);
+    DrawText(TextFormat("SCORE: %d", game.Score()), pad, pad, fs, RAYWHITE);
+    DrawText(TextFormat("HI: %d", game.HighScore()), pad, pad + fs + 4, 20, GOLD);
 }
 
 void Renderer::DrawFruit(const Game& game) const {
-    if (!game.m_fruitActive) return;
+    if (!game.FruitActive()) return;
     const int t = GameConstants::Tile;
-    const int px = game.m_fruitX * t;
-    const int py = game.m_fruitY * t;
+    const int px = game.FruitX() * t;
+    const int py = game.FruitY() * t;
 
-    if (game.m_hasFruitTexture) {
-        Rectangle src{0, 0, (float)game.m_fruitTexture.width, (float)game.m_fruitTexture.height};
+    if (game.HasFruitTexture()) {
+        const Texture2D& tex = game.FruitTexture();
+        Rectangle src{0, 0, (float)tex.width, (float)tex.height};
         Rectangle dst{(float)px, (float)py, (float)t, (float)t};
-        DrawTexturePro(game.m_fruitTexture, src, dst, {0,0}, 0.0f, WHITE);
+        DrawTexturePro(tex, src, dst, {0,0}, 0.0f, WHITE);
     } else {
         DrawCircle(px + t/2, py + t/2, (float)t * 0.35f, ORANGE);
     }
@@ -186,17 +202,19 @@ void Renderer::DrawFruit(const Game& game) const {
 
 void Renderer::DrawRocks(const Game& game) const {
     const int t = GameConstants::Tile;
+    const auto& rocks = game.Rocks();
 
-    for (const auto& r : game.m_rocks) {
+    for (const auto& r : rocks) {
         const int px = r.x * t;
         const int py = r.y * t;
 
         float offset = (r.state == RockState::Shaking && std::sin(GetTime() * 40.0) > 0.0) ? 1.0f : -1.0f;
 
-        if (game.m_hasRockTexture) {
-            Rectangle src{0, 0, (float)game.m_rockTexture.width, (float)game.m_rockTexture.height};
+        if (game.HasRockTexture()) {
+            const Texture2D& tex = game.RockTexture();
+            Rectangle src{0, 0, (float)tex.width, (float)tex.height};
             Rectangle dst{(float)px + offset, (float)py, (float)t, (float)t};
-            DrawTexturePro(game.m_rockTexture, src, dst, {0,0}, 0.0f, WHITE);
+            DrawTexturePro(tex, src, dst, {0,0}, 0.0f, WHITE);
         } else {
             Color c = (r.state == RockState::Smashed) ? Color{120,120,120,255} : Color{180,180,180,255};
             DrawRectangle(px + (int)offset, py, t, t, c);
@@ -205,7 +223,7 @@ void Renderer::DrawRocks(const Game& game) const {
 }
 
 void Renderer::DrawGameOver(const Game& game) const {
-    const char* msg = (game.m_result == GameResult::Won) ? "YOU WIN!" : "GAME OVER!";
+    const char* msg = (game.Result() == GameResult::Won) ? "YOU WIN!" : "GAME OVER!";
     int fontSize = 32;
     int w = MeasureText(msg, fontSize);
     int x = (GameConstants::ScreenW - w) / 2;

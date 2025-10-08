@@ -54,7 +54,7 @@ const EarthGrid& Grid() const noexcept { return m_grid; }
 int PlayerX() const noexcept { return m_player.X(); }
 int PlayerY() const noexcept { return m_player.Y(); }
 
-// Textures (earth / player / monsters / fruit / rock)
+// Textures for earth,player,monsters,fruit,rock
 bool HasEarthTexture()   const noexcept { return m_hasEarthTexture; }
 const Texture2D& EarthTexture()   const { return m_earthTexture; }
 
@@ -90,7 +90,6 @@ const std::vector<Rock>& Rocks() const noexcept { return m_rocks; }
     Game& operator=(const Game&) = delete;
 
 private:
-   friend class Renderer;
 
     // Round / life
     void ResetRound();
@@ -108,7 +107,7 @@ private:
     void UpdateMonsters(float dt);
     void CheckPlayerMonsterCollision();
 
-    // Inflation (kept)
+    // Inflation 
     bool   m_isInflating = false;
     int    m_inflatingIdx = -1;
     double m_inflateStartTime = 0.0;
@@ -128,11 +127,10 @@ private:
     void LoadHighScore();
     void SaveHighScore() const;
 
-    // Tiles already counted for dig points
     std::vector<uint8_t> m_visited; 
     void InitVisitedFromGrid();
 
-    // Fruit (bonus item)
+    // Fruit
     Texture2D m_fruitTexture{}; bool m_hasFruitTexture = false;
     bool   m_fruitActive = false;
     int    m_fruitX = 0, m_fruitY = 0;
