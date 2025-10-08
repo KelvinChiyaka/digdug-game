@@ -1,3 +1,13 @@
+/**
+ * @file Game.h
+ * @brief Declares the Game class which manages all game state and logic.
+ *
+ * The Game class coordinates all subsystems—player, monsters, rocks,
+ * projectiles, scoring, fruit timing, and rendering. It implements the
+ * main update loop and exposes read-only getters for the Renderer.
+ */
+
+
 #ifndef GAME
 #define GAME
 
@@ -16,45 +26,121 @@
 #include <string>
 #include <cstdint>
 
-/** @brief Main game logic and state manager for Dig Dug. */
+/**
+ * @enum ScreenState
+ * @brief High-level screens of the game.
+ */
 enum class ScreenState { Splash, Playing, GameOver };
+
+/**
+ * @enum GameResult
+ * @brief Outcome of a game session.
+ */
 enum class GameResult   { None, Won, Lost };
 
-// Rock mechanism
+/**
+ * @brief 
+ * 
+ * @enum RockState
+ * @brief Rock lifecycle state.
+ *
+ * Resting:  Rock sits on supported earth.
+ * Shaking:  Rock is unsupported and warning player before falling.
+ * Falling:  Rock falls tile-by-tile through tunnel space.
+ * Smashed:  Rock finished falling; ready for removal.
+ */
 enum class RockState { Resting, Shaking, Falling, Smashed };
 
+/**
+ * @struct Rock
+ * @brief Rock entity with position and falling/shaking state.
+ */
 struct Rock {
-    int  x = 0, y = 0;            // tile position
-    RockState state = RockState::Resting;
-    double shakeUntil = 0.0;      // time when shaking ends (then it may fall)
-    float fallSpeedTilesPerSec = 12.0f; // falling speed (tiles/sec)
-    float fallAcc = 0.0f;         // sub-tile accumulator for falling
+    int  x = 0;                             ///< Tile x.
+    int  y = 0;                             ///< Tile y.
+    RockState state = RockState::Resting;   ///< Current state.
+    double shakeUntil = 0.0;                ///< Wall-clock time when shaking ends.
+    float fallSpeedTilesPerSec = 12.0f;     ///< Falling speed (tiles/s).
+    float fallAcc = 0.0f;                   ///< Sub-tile accumulator for falling.
 };
 
 class Renderer;
 
+/**
+ * @class Game
+ * @brief Central controller for state, updates, and draw delegation.
+ *
+ * @details
+ * Responsibilities:
+ *  - Owns world objects (grid, player, monsters, rocks, projectile).
+ *  - Runs the main state machine (splash → playing → game-over).
+ *  - Handles input via InputHandler and scoring/fruit timers.
+ *  - Delegates all rendering to Renderer via read-only getters.
+ */
 class Game {
 public:
+    /**
+     * @brief Constructs a new Game, loads textures, spawns entities, and schedules fruit.
+     */
     Game();
+
+    /**
+     * @brief Destructor persists high score and unloads textures.
+     */
     ~Game();
 
+    /**
+     * @brief Per-frame update: routes by ScreenState and steps gameplay.
+     */
     void Update();
+
+    /**
+     * @brief Per-frame draw: delegates to Renderer (presentation layer).
+     */
     void Draw() const noexcept;
-    // Read-only interface for Renderer presentation layer
+
+// -------- Read-only interface for the Renderer --------
+
+/// @name High-level state
+///@{
+/// @brief Current screen (Splash/Playing/GameOver).
 ScreenState State()     const noexcept { return m_state; }
+
+/// @brief Final result if GameOver, or None.
 GameResult  Result()    const noexcept { return m_result; }
+///@}
 
+/// @name Score & lives
+///@{
+/// @brief Current score.
 int  Score()     const noexcept { return m_score; }
+
+/// @brief Persistent high score (saved to disk).
 int  HighScore() const noexcept { return m_highScore; }
+
+ /// @brief Remaining lives.
 int  Lives()     const noexcept { return m_lives; }
+///@}
 
+/// @name World access
+///@{
+/// @brief Read-only grid view.
 const EarthGrid& Grid() const noexcept { return m_grid; }
+ ///@}
 
-// Player view
+/// @name Player view
+///@{
+/// @brief Player x tile.
 int PlayerX() const noexcept { return m_player.X(); }
-int PlayerY() const noexcept { return m_player.Y(); }
 
-// Textures for earth,player,monsters,fruit,rock
+/// @brief Player y tile.
+int PlayerY() const noexcept { return m_player.Y(); }
+///@}
+
+/**
+ * @brief Whether the earth texture is available.
+ * @return true if the earth texture was loaded successfully.
+ */
 bool HasEarthTexture()   const noexcept { return m_hasEarthTexture; }
 const Texture2D& EarthTexture()   const { return m_earthTexture; }
 
