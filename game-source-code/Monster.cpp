@@ -1,3 +1,8 @@
+/**
+ * @file Monster.cpp
+ * @brief Implements Monster base class behaviour (inflation and AI stepping).
+ */
+
 #include "Monster.h"
 #include "EarthGrid.h"
 #include <algorithm>
