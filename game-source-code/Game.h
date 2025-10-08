@@ -45,17 +45,6 @@ public:
 
 private:
     friend class Renderer;
-    // Drawing
-    void DrawSplash() const;
-    void DrawWorld() const;
-    void DrawGrid() const;
-    void DrawPlayer() const;
-    void DrawMonsters() const;
-    void DrawBullet() const;
-    void DrawLives() const;
-    void DrawScore() const;     // score/high-score HUD
-    void DrawFruit() const;     // fruit sprite
-    void DrawGameOver() const;
 
     // Round / life
     void ResetRound();
@@ -129,7 +118,6 @@ private:
     std::vector<Rock> m_rocks;
 
     void UpdateRocks(float dt);
-    void DrawRocks() const;
     bool TileIsSupported(int x, int y) const;  // earth under the rock
     void SpawnInitialRocks();                   
     void ResolveRockCrushAt(int rx, int ry);  
