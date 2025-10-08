@@ -9,6 +9,7 @@
 #include "raylib-cpp.hpp"
 #include "Projectile.h"
 #include "ChaserMonster.h"
+#include "Renderer.h"
 
 #include <vector>
 #include <memory>
@@ -30,6 +31,7 @@ struct Rock {
     float fallAcc = 0.0f;         // sub-tile accumulator for falling
 };
 
+class Renderer;
 
 class Game {
 public:
@@ -42,6 +44,7 @@ public:
     Game& operator=(const Game&) = delete;
 
 private:
+    friend class Renderer;
     // Drawing
     void DrawSplash() const;
     void DrawWorld() const;
@@ -131,8 +134,9 @@ private:
     void SpawnInitialRocks();                   
     void ResolveRockCrushAt(int rx, int ry);  
 
-    // Shooting
-    Projectile m_bullet;
+    Projectile m_bullet;        // Shooting
+    Renderer m_renderer;
+
 };
 
 #endif /* GAME */
