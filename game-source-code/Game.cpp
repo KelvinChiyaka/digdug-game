@@ -79,10 +79,11 @@ Game::Game()
 : m_grid(GameConstants::Columns, GameConstants::Rows),m_player(GameConstants::Columns / 2, GameConstants::Rows / 2),
 m_state(ScreenState::Splash)
 {
+    // Initial placement & input repeat
     m_player.PlaceOn(m_grid);
     m_input.SetRepeatRate(8.0f);
 
-    // textures
+    // Load textures if present in resources
     m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
     m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
     m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
@@ -95,7 +96,7 @@ m_state(ScreenState::Splash)
     if (m_hasFruitTexture)   SetTextureFilter(m_fruitTexture, TEXTURE_FILTER_POINT);
     if (m_hasRockTexture) SetTextureFilter(m_rockTexture, TEXTURE_FILTER_POINT);
 
-    // spawn monsters (ensure one shares the player's tunnel)
+    // Spawn monsters, ensure one shares the player's tunnel
     int sx = m_player.X() + 1, sy = m_player.Y();
     if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
     if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
@@ -107,8 +108,10 @@ m_state(ScreenState::Splash)
     if (m_grid.InBounds(mx2,my2)) m_grid.Dig(mx2,my2);
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 3.8f));
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 3.6f));
+
     // scoring
     LoadHighScore();
+
     // fruit placement (centre tile)
     m_fruitX = GameConstants::Columns / 2;
     m_fruitY = GameConstants::Rows    / 2;
@@ -137,14 +140,21 @@ void Game::Update() {
     }
 }
 
+/**
+ * @brief Handle Splash screen input to start the game.
+ */
 void Game::UpdateSplash() {
-    if (m_input.HandleSplashInput()) {   // resets live + ResetRound()
+    if (m_input.HandleSplashInput()) {   
         m_lives = kStartLives;
         m_score = 0;
         ResetRound();
     }
 }
 
+/**
+ * @brief Tick non-inflating monsters so they continue to chase.
+ * @param dt Delta time (seconds).
+ */
 void Game::UpdateMonsters(float dt) {
     for (std::size_t i = 0; i < m_monsters.size(); ++i) {
         if ((int)i == m_inflatingIdx) continue;
