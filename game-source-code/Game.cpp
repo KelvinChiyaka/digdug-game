@@ -1,3 +1,8 @@
+/**
+ * @file Game.cpp
+ * @brief Implements the Game class: construction, update steps, scoring, fruit, rocks, and draw delegation.
+ */
+
 #include "Game.h"
 #include "Direction.h"
 #include "ChaserMonster.h"
@@ -8,6 +13,13 @@
 #include <fstream>
 #include <string>
 
+/**
+ * @brief Dig a horizontal tunnel segment (inclusive).
+ * @param grid EarthGrid to modify.
+ * @param y Row to dig.
+ * @param x0 Start column (tile).
+ * @param x1 End column (tile).
+ */
 static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
 {
     if (x0 > x1) std::swap(x0, x1);
@@ -15,6 +27,14 @@ static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
         if (grid.InBounds(x, y)) grid.Dig(x, y);
 }
 
+/**
+ * @brief Dig a cross “span” with configurable orientation and half-length.
+ * @param grid EarthGrid to modify.
+ * @param cx Center x (tile).
+ * @param cy Center y (tile).
+ * @param horizontal If true, span along X; otherwise along Y.
+ * @param halfLen Half length on each side of center (total length = 2*halfLen+1).
+ */
 static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLen)
 {
     for (int d = -halfLen; d <= halfLen; ++d) {
@@ -24,7 +44,11 @@ static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLe
     }
 }
 
-// Free utility to find a resource path 
+/**
+ * @brief Search common resource roots for a file.
+ * @param filename File to locate (relative).
+ * @return Resolved path or empty string if not found.
+ */
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -33,6 +57,13 @@ static std::string FindInResources(const char* filename) {
     }
     return {};
 }
+
+/**
+ * @brief Attempt to load a texture by name from resources.
+ * @param name File name within resources.
+ * @param[out] outOk Set true if the load succeeded.
+ * @return Texture2D (id==0 if load failed).
+ */
 static Texture2D TryLoadTexture(const char* name, bool& outOk) {
     outOk = false;
     std::string p = FindInResources(name);
