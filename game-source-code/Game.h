@@ -269,20 +269,62 @@ const std::vector<Rock>& Rocks() const noexcept { return m_rocks; }
 
 private:
 
-    // Round / life
-    void ResetRound();
+ // -------- Round or life management -------
+
+    /**
+     * @brief Starts/Restarts a round (rebuild grid, respawn, re-seed visited).
+     */
+    void ResetRound();  // Round or life
+
+    /**
+     * @brief Lose a life; ends the game if lives reach zero, otherwise resets round.
+     */
     void LoseLife();
 
-    void UpdateSplash();
-    void UpdateGameOver();
+    // -------- State-routed updates --------
+
+    void UpdateSplash();                 ///< Handle Splash input -> start.
+    void UpdateGameOver();               ///< Handle restart on GameOver.
+
+    /**
+     * @brief Main gameplay update (Playing): movement, shooting, monsters, rocks, fruit, collisions.
+     * @param dt Delta time (seconds).
+     */
     void UpdatePlaying(float dt);
 
-    // Playing sub-steps
+    // -------- Playing sub-steps --------
+
+    /**
+     * @brief Handle inflation progress/cancel/pop while the pump key is held.
+     * @param dt Delta time (seconds).
+     */
     void HandleInflation(float dt);
+
+    /**
+     * @brief Move the player by input and award dig points on first-time tiles.
+     */
     void HandleMovementAndDigPoints();
+
+    /**
+     * @brief Handle fire, advance projectile, and resolve monster hits.
+     * @param dt Delta time (seconds).
+     */
     void HandleShootingAndHits(float dt);
+
+    /**
+     * @brief If all monsters are gone after a pop, set result to Won and switch to GameOver.
+     */
     void CheckWinAfterPop();   // if all monsters gone -> win
+
+    /**
+     * @brief Update non-inflating monsters (pathfinding/chase).
+     * @param dt Delta time (seconds).
+     */
     void UpdateMonsters(float dt);
+
+    /**
+     * @brief If any monster shares the player's tile, lose a life.
+     */
     void CheckPlayerMonsterCollision();
 
     // Inflation 
