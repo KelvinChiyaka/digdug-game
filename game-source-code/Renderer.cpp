@@ -90,3 +90,70 @@ void Renderer::DrawMonsters(const Game& game) const {
         }
     }
 }
+
+void Renderer::DrawBullet(const Game& game) const {
+    const int t = GameConstants::Tile;
+    const bool inflating =
+        game.m_isInflating && game.m_inflatingIdx >= 0 &&
+        game.m_inflatingIdx < (int)game.m_monsters.size();
+
+    const bool hasTip = (game.m_bullet.lastX >= 0 && game.m_bullet.lastY >= 0);
+    if (!inflating && !game.m_bullet.active && !(hasTip && game.m_bullet.ropeHold > 0.0f)) return;
+
+    const Vector2 a{ game.m_player.X()*t + t*0.5f, game.m_player.Y()*t + t*0.5f };
+    Vector2 b{};
+
+    if (inflating) {
+        const auto& mon = game.m_monsters[game.m_inflatingIdx];
+        b = { mon->X()*t + t*0.5f, mon->Y()*t + t*0.5f };
+    } else if (game.m_bullet.active && hasTip) {
+        b = { game.m_bullet.lastX*t + t*0.5f, game.m_bullet.lastY*t + t*0.5f };
+    } else if (hasTip && game.m_bullet.ropeHold > 0.0f) {
+        const float k = 1.0f - (game.m_bullet.ropeHold / game.m_bullet.ropeHoldMax);
+        const Vector2 tip{ game.m_bullet.lastX*t + t*0.5f, game.m_bullet.lastY*t + t*0.5f };
+        b = { a.x + (tip.x - a.x) * (1.0f - k), a.y + (tip.y - a.y) * (1.0f - k) };
+    } else return;
+
+    const float ropeThickness = inflating ? (t * 0.28f) : (t * 0.18f);
+    DrawLineEx(a, b, ropeThickness, YELLOW);
+    DrawCircleV(b, t * 0.15f, GOLD);
+}
+
+void Renderer::DrawLives(const Game& game) const {
+    if (game.m_lives <= 0) return;
+    const int t = GameConstants::Tile;
+    const int pad = 10, gap = 6;
+    const int icon = (int)(t * 0.8f), y = pad;
+
+    for (int i = 0; i < game.m_lives; ++i) {
+        int x = GameConstants::ScreenW - pad - (i+1)*icon - i*gap;
+        if (game.m_hasPlayerTexture) {
+            Rectangle src{0, 0, (float)game.m_playerTexture.width, (float)game.m_playerTexture.height};
+            Rectangle dst{(float)x, (float)y, (float)icon, (float)icon};
+            DrawTexturePro(game.m_playerTexture, src, dst, {0,0}, 0.0f, WHITE);
+        } else {
+            DrawCircle(x + icon/2, y + icon/2, icon * 0.4f, SKYBLUE);
+        }
+    }
+}
+
+void Renderer::DrawScore(const Game& game) const {
+    const int pad = 10, fs = 22;
+    DrawText(TextFormat("SCORE: %d", game.m_score), pad, pad, fs, RAYWHITE);
+    DrawText(TextFormat("HI: %d", game.m_highScore), pad, pad + fs + 4, 20, GOLD);
+}
+
+void Renderer::DrawFruit(const Game& game) const {
+    if (!game.m_fruitActive) return;
+    const int t = GameConstants::Tile;
+    const int px = game.m_fruitX * t;
+    const int py = game.m_fruitY * t;
+
+    if (game.m_hasFruitTexture) {
+        Rectangle src{0, 0, (float)game.m_fruitTexture.width, (float)game.m_fruitTexture.height};
+        Rectangle dst{(float)px, (float)py, (float)t, (float)t};
+        DrawTexturePro(game.m_fruitTexture, src, dst, {0,0}, 0.0f, WHITE);
+    } else {
+        DrawCircle(px + t/2, py + t/2, (float)t * 0.35f, ORANGE);
+    }
+}
