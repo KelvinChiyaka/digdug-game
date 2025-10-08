@@ -7,7 +7,6 @@
  * main update loop and exposes read-only getters for the Renderer.
  */
 
-
 #ifndef GAME
 #define GAME
 
