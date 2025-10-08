@@ -157,3 +157,33 @@ void Renderer::DrawFruit(const Game& game) const {
         DrawCircle(px + t/2, py + t/2, (float)t * 0.35f, ORANGE);
     }
 }
+
+void Renderer::DrawRocks(const Game& game) const {
+    const int t = GameConstants::Tile;
+
+    for (const auto& r : game.m_rocks) {
+        const int px = r.x * t;
+        const int py = r.y * t;
+
+        float offset = (r.state == RockState::Shaking && std::sin(GetTime() * 40.0) > 0.0) ? 1.0f : -1.0f;
+
+        if (game.m_hasRockTexture) {
+            Rectangle src{0, 0, (float)game.m_rockTexture.width, (float)game.m_rockTexture.height};
+            Rectangle dst{(float)px + offset, (float)py, (float)t, (float)t};
+            DrawTexturePro(game.m_rockTexture, src, dst, {0,0}, 0.0f, WHITE);
+        } else {
+            Color c = (r.state == RockState::Smashed) ? Color{120,120,120,255} : Color{180,180,180,255};
+            DrawRectangle(px + (int)offset, py, t, t, c);
+        }
+    }
+}
+
+void Renderer::DrawGameOver(const Game& game) const {
+    const char* msg = (game.m_result == GameResult::Won) ? "YOU WIN!" : "GAME OVER!";
+    int fontSize = 32;
+    int w = MeasureText(msg, fontSize);
+    int x = (GameConstants::ScreenW - w) / 2;
+    DrawRectangle(0, 0, GameConstants::ScreenW, 60, Fade(BLACK, 0.5f));
+    DrawText(msg, x, 20, fontSize, RAYWHITE);
+    DrawText("Press R to restart", 20, GameConstants::ScreenH - 30, 20, RAYWHITE);
+}
