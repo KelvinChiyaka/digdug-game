@@ -81,10 +81,16 @@ protected:
     float m_repathTimer  = 0.0f; ///< timer to trigger replanning.
 
     // Last target (for replan decisions)
-    int m_lastTargetX = -9999, m_lastTargetY = -9999;
+    /** @brief Last target x position (for replan decisions). */
+    int m_lastTargetX = -9999;
+    /** @brief Last target y position (for replan decisions). */
+    int m_lastTargetY = -9999;
 
     // Location
-    int m_x, m_y;
+    /** @brief Current x tile position. */
+    int m_x;
+    /** @brief Current y tile position. */
+    int m_y;
 
     // Inflation state
     MState m_state      = MState::Normal; ///< Current state.
