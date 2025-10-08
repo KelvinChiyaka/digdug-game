@@ -1,3 +1,8 @@
+/**
+ * @file ChaserMonster.cpp
+ * @brief Implements the BFS pathfinding logic for ChaserMonster.
+ */
+
 #include "ChaserMonster.h"
 #include "EarthGrid.h"
 
@@ -6,16 +11,25 @@
 #include <utility>
 
 namespace {
+     /** @brief Horizontal direction deltas for BFS. */
     constexpr int DX[4] = { 1, -1, 0, 0 };
+    /** @brief Vertical direction deltas for BFS. */
     constexpr int DY[4] = { 0, 0, 1, -1 };
+
+    /**
+     * @brief Converts 2D grid coordinates to a 1D index.
+     * @param x X-coordinate (tile).
+     * @param y Y-coordinate (tile).
+     * @param cols Number of columns in the grid.
+     * @return A flattened index value.
+     */
 
     inline int idx(int x, int y, int cols) noexcept { return y * cols + x; }
 }
 
 void ChaserMonster::PlanPath(EarthGrid& grid, int targetX, int targetY) {
     m_path.clear();
-
-    // Only plan if both start and goal are tunnels
+     // If current or target tile isn't a tunnel, stop pathfinding
     if (!grid.IsTunnel(m_x, m_y) || !grid.IsTunnel(targetX, targetY))
         return;
 
@@ -31,6 +45,7 @@ void ChaserMonster::PlanPath(EarthGrid& grid, int targetX, int targetY) {
     visited[idx(m_x, m_y)] = true;
     bool found = false;
 
+    // Breadth-first search (BFS) loop
     while (!q.empty()) {
         auto [x, y] = q.front(); q.pop();
 
@@ -57,7 +72,7 @@ void ChaserMonster::PlanPath(EarthGrid& grid, int targetX, int targetY) {
 
     if (!found) return;
 
-    // Reconstruct from target then start, then reverse into m_path
+    // Reconstruct path from target to start
     std::vector<std::pair<int,int>> rev;
     int cx = targetX, cy = targetY;
     rev.push_back({cx, cy});
@@ -65,7 +80,6 @@ void ChaserMonster::PlanPath(EarthGrid& grid, int targetX, int targetY) {
     while (!(cx == m_x && cy == m_y)) {
         auto p = parent[idx(cx, cy)];
         if (p.first == -1 && p.second == -1) {
-            // Shouldn't happen since we found a path, but just in case
             m_path.clear();
             return;
         }
