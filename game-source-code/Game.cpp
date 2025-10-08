@@ -163,6 +163,9 @@ void Game::UpdateMonsters(float dt) {
     }
 }
 
+/**
+ * @brief Lose a life if any monster shares the player's tile.
+ */
 void Game::CheckPlayerMonsterCollision() {
     for (const auto& m : m_monsters) {
         if (!m->IsDead() && m->X() == m_player.X() && m->Y() == m_player.Y()) {
@@ -172,6 +175,10 @@ void Game::CheckPlayerMonsterCollision() {
     }
 }
 
+/**
+ * @brief Main gameplay loop (while Playing).
+ * @param dt Delta time (seconds).
+ */
 void Game::UpdatePlaying(float dt) {
     if (m_isInflating) {
         HandleInflation(dt);
@@ -186,6 +193,9 @@ void Game::UpdatePlaying(float dt) {
     CheckPlayerMonsterCollision(); 
 }
 
+/**
+ * @brief Handle restart on GameOver screen.
+ */
 void Game::UpdateGameOver() {
     if (IsKeyPressed(KEY_R)) {
         m_lives = kStartLives;
@@ -194,6 +204,10 @@ void Game::UpdateGameOver() {
     }
 }
 
+/**
+ * @brief Handle inflation progress/cancel/pop while the pump key is held.
+ * @param dt Delta time (seconds).
+ */
 void Game::HandleInflation(float dt) {
     if (!IsKeyDown(KEY_F)) {
         if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()){
@@ -229,6 +243,9 @@ void Game::HandleInflation(float dt) {
     }
 }
 
+/**
+ * @brief If all monsters are gone after a pop, set win result and go to GameOver.
+ */
 void Game::CheckWinAfterPop() {
     if (m_monsters.empty()) {
         m_state  = ScreenState::GameOver;
@@ -236,6 +253,9 @@ void Game::CheckWinAfterPop() {
     }
 }
 
+/**
+ * @brief Move the player and award points on first-time dug tiles.
+ */
 void Game::HandleMovementAndDigPoints() {
     const int prevX = m_player.X();
     const int prevY = m_player.Y();
@@ -255,6 +275,10 @@ void Game::HandleMovementAndDigPoints() {
     }
 }
 
+/**
+ * @brief Handle shooting and resolve hits; keep rope linger timing updated.
+ * @param dt Delta time (seconds).
+ */
 void Game::HandleShootingAndHits(float dt) {
     // Fire input
     if (!m_bullet.active && IsKeyPressed(KEY_F)) {
@@ -282,15 +306,22 @@ void Game::HandleShootingAndHits(float dt) {
     }
 }
 
-
-// earth beneath a tile means "supported"; ground counts as support
+/**
+ * @brief True if the tile under (x,y) is earth or the map bottom (support).
+ * @param x X tile.
+ * @param y Y tile.
+ */
 bool Game::TileIsSupported(int x, int y) const {
     const int rows = m_grid.Rows();
     if (y + 1 >= rows) return true; // bottom of map = support
     return m_grid.Get(x, y + 1) == Cell::Earth;
 }
 
-// resolve crushes at a tile, player or monsters
+/**
+ * @brief Resolve crush at (rx, ry) for player or monsters.
+ * @param rx Tile x.
+ * @param ry Tile y.
+ */
 void Game::ResolveRockCrushAt(int rx, int ry) {
     if (m_player.X() == rx && m_player.Y() == ry) {
         LoseLife();
@@ -305,6 +336,10 @@ void Game::ResolveRockCrushAt(int rx, int ry) {
     }
 }
 
+/**
+ * @brief Update rocks: detect support, shake, fall with crush, and remove smashed.
+ * @param dt Delta time (seconds).
+ */
 void Game::UpdateRocks(float dt) {
     const double now = GetTime();
 
@@ -370,6 +405,9 @@ void Game::UpdateRocks(float dt) {
     m_rocks.end());
 }
 
+/**
+ * @brief Delegate draw to Presenter/Renderer.
+ */
 void Game::Draw() const noexcept {
     m_renderer.Draw(*this);
 }
