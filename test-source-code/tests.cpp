@@ -507,4 +507,103 @@ TEST_CASE("Falling rock moves downward through tunnel") {
     }
 }
 
+TEST_CASE("Rock stops and smashes when hitting earth") {
+    Game g;
+    g.m_rocks.clear();
+    
+    const int rockX = 5, rockY = 5;
+    
+    // Dig tunnel for rock to fall through
+    g.m_grid.Dig(rockX, rockY);
+    g.m_grid.Dig(rockX, rockY + 1);
+    // rockY + 2 is earth (not dug)
+    
+    // Create falling rock
+    Rock r;
+    r.x = rockX;
+    r.y = rockY;
+    r.state = RockState::Falling;
+    r.fallSpeedTilesPerSec = 20.0f;
+    r.fallAcc = 0.0f;
+    g.m_rocks.push_back(r);
+    
+    // Update until rock lands
+    for (int i = 0; i < 20; ++i) {
+        g.UpdateRocks(0.1f);
+        if (g.m_rocks.empty()) break; // Smashed rocks are removed
+    }
+    
+    // Rock should be removed (smashed)
+    CHECK(g.m_rocks.empty());
+}
+
+TEST_CASE("Rock crushes player on collision") {
+    Game g;
+    g.m_lives = 3;
+    g.m_state = ScreenState::Playing;
+    
+    const int posX = 5, posY = 6;
+
+    g.m_player = DigDug(posX, posY);
+    g.m_player.PlaceOn(g.m_grid);
+    
+    // Create rock that will land on player
+    g.m_rocks.clear();
+    Rock r;
+    r.x = posX;
+    r.y = posY - 1; // One tile above player
+    r.state = RockState::Falling;
+    r.fallSpeedTilesPerSec = 15.0f;
+    r.fallAcc = 0.0f;
+    g.m_rocks.push_back(r);
+    
+    // Dig path for rock
+    g.m_grid.Dig(posX, posY);
+    g.m_grid.Dig(posX, posY - 1);
+    
+    int livesBeforeCrush = g.m_lives;
+
+    for (int i = 0; i < 20; ++i) {
+        g.UpdateRocks(0.1f);
+    }
+
+    CHECK(g.m_lives < livesBeforeCrush);
+}
+
+TEST_CASE("Rock crushes monster and awards points") {
+    Game g;
+    g.m_score = 0;
+    g.m_rocks.clear();
+    g.m_monsters.clear();
+    
+    const int posX = 5, posY = 6;
+
+    // Create monster at position
+    auto monster = std::make_unique<ChaserMonster>(posX, posY, 2.0f);
+    g.m_monsters.push_back(std::move(monster));
+    
+    // Dig the area
+    g.m_grid.Dig(posX, posY);
+    g.m_grid.Dig(posX, posY - 1);
+    
+    // Create falling rock above monster
+    Rock r;
+    r.x = posX;
+    r.y = posY - 1;
+    r.state = RockState::Falling;
+    r.fallSpeedTilesPerSec = 15.0f;
+    r.fallAcc = 0.0f;
+    g.m_rocks.push_back(r);
+    
+    int scoreBeforeCrush = g.m_score;
+    
+    // Update rock
+    for (int i = 0; i < 20; ++i) {
+        g.UpdateRocks(0.1f);
+    }
+   
+    CHECK(g.m_monsters[0]->IsDead());
+    CHECK(g.m_score > scoreBeforeCrush);
+}
+
 
