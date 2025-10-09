@@ -1,26 +1,13 @@
-/**
- * @file Game.cpp
- * @brief Implements the Game class: construction, update steps, scoring, fruit, rocks, and draw delegation.
- */
-
 #include "Game.h"
 #include "Direction.h"
 #include "ChaserMonster.h"
 #include "raylib-cpp.hpp"
-
 #include <array>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <string>
 
-/**
- * @brief Dig a horizontal tunnel segment (inclusive).
- * @param grid EarthGrid to modify.
- * @param y Row to dig.
- * @param x0 Start column (tile).
- * @param x1 End column (tile).
- */
 static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
 {
     if (x0 > x1) std::swap(x0, x1);
@@ -28,14 +15,6 @@ static void DigHLine(EarthGrid& grid, int y, int x0, int x1)
         if (grid.InBounds(x, y)) grid.Dig(x, y);
 }
 
-/**
- * @brief Dig a cross “span” with configurable orientation and half-length.
- * @param grid EarthGrid to modify.
- * @param cx Center x (tile).
- * @param cy Center y (tile).
- * @param horizontal If true, span along X; otherwise along Y.
- * @param halfLen Half length on each side of center (total length = 2*halfLen+1).
- */
 static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLen)
 {
     for (int d = -halfLen; d <= halfLen; ++d) {
@@ -45,11 +24,7 @@ static void DigSpan(EarthGrid& grid, int cx, int cy, bool horizontal, int halfLe
     }
 }
 
-/**
- * @brief Search common resource roots for a file.
- * @param filename File to locate (relative).
- * @return Resolved path or empty string if not found.
- */
+// Free utility to find a resource path 
 static std::string FindInResources(const char* filename) {
     const std::array<const char*, 4> roots = { "resources", "../resources", "../../resources", "../../../resources" };
     for (auto root : roots) {
@@ -58,13 +33,6 @@ static std::string FindInResources(const char* filename) {
     }
     return {};
 }
-
-/**
- * @brief Attempt to load a texture by name from resources.
- * @param name File name within resources.
- * @param[out] outOk Set true if the load succeeded.
- * @return Texture2D (id==0 if load failed).
- */
 static Texture2D TryLoadTexture(const char* name, bool& outOk) {
     outOk = false;
     std::string p = FindInResources(name);
@@ -76,30 +44,27 @@ static Texture2D TryLoadTexture(const char* name, bool& outOk) {
 }
 
 // ----------------------- GAME IMPLEMENTATION -----------------------
-
 Game::Game()
-: m_grid(GameConstants::Columns, GameConstants::Rows),
-  m_player(GameConstants::Columns / 2, GameConstants::Rows / 2),
-  m_state(ScreenState::Splash)
+: m_grid(GameConstants::Columns, GameConstants::Rows),m_player(GameConstants::Columns / 2, GameConstants::Rows / 2),
+m_state(ScreenState::Splash)
 {
-    // Initial placement & input repeat
     m_player.PlaceOn(m_grid);
     m_input.SetRepeatRate(8.0f);
 
-    // Load textures (if present in resources/)
-    m_playerTexture     = TryLoadTexture("digdug.png",      m_hasPlayerTexture);
-    m_earthTexture      = TryLoadTexture("earth.png",       m_hasEarthTexture);
-    m_redMonsterTexture = TryLoadTexture("red-monster.png", m_hasRedTexture);
-    m_fruitTexture      = TryLoadTexture("fruit.png",       m_hasFruitTexture);
-    m_rockTexture       = TryLoadTexture("rock.png",        m_hasRockTexture);
+    // textures
+    m_playerTexture     = TryLoadTexture("digdug.png",        m_hasPlayerTexture);
+    m_earthTexture      = TryLoadTexture("earth.png",         m_hasEarthTexture);
+    m_redMonsterTexture = TryLoadTexture("red-monster.png",   m_hasRedTexture);
+    m_fruitTexture      = TryLoadTexture("fruit.png",         m_hasFruitTexture);
+    m_rockTexture = TryLoadTexture("rock.png", m_hasRockTexture);
 
     if (m_hasEarthTexture)   SetTextureFilter(m_earthTexture, TEXTURE_FILTER_BILINEAR);
     if (m_hasRedTexture)     SetTextureFilter(m_redMonsterTexture, TEXTURE_FILTER_POINT);
     if (m_hasPlayerTexture)  SetTextureFilter(m_playerTexture, TEXTURE_FILTER_POINT);
     if (m_hasFruitTexture)   SetTextureFilter(m_fruitTexture, TEXTURE_FILTER_POINT);
-    if (m_hasRockTexture)    SetTextureFilter(m_rockTexture, TEXTURE_FILTER_POINT);
+    if (m_hasRockTexture) SetTextureFilter(m_rockTexture, TEXTURE_FILTER_POINT);
 
-    // Spawn monsters (ensure one shares the player's tunnel)
+    // spawn monsters (ensure one shares the player's tunnel)
     int sx = m_player.X() + 1, sy = m_player.Y();
     if (!m_grid.InBounds(sx, sy)) sx = m_player.X() - 1;
     if (m_grid.InBounds(sx, sy)) m_grid.Dig(sx, sy);
@@ -111,25 +76,19 @@ Game::Game()
     if (m_grid.InBounds(mx2,my2)) m_grid.Dig(mx2,my2);
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx1, my1, 3.8f));
     m_monsters.emplace_back(std::make_unique<ChaserMonster>(mx2, my2, 3.6f));
-
-    // Scoring
+    // scoring
     LoadHighScore();
-
-    // Fruit placement (centre tile) and scheduling
+    // fruit placement (centre tile)
     m_fruitX = GameConstants::Columns / 2;
     m_fruitY = GameConstants::Rows    / 2;
     m_fruitActive = false;
-    m_nextFruitSpawnTime = GetTime() + 5.0;
-
-    // Initial rocks
+    m_nextFruitSpawnTime = GetTime() + 5.0; // first one soon-ish
     SpawnInitialRocks();
 }
 
 Game::~Game() {
-    // Persist high score on exit (safe if unchanged)
+    // persist high score on exit (safe if unchanged)
     SaveHighScore();
-
-    // Unload textures if loaded
     if (m_hasPlayerTexture)   { UnloadTexture(m_playerTexture);     m_hasPlayerTexture = false; }
     if (m_hasEarthTexture)    { UnloadTexture(m_earthTexture);      m_hasEarthTexture  = false; }
     if (m_hasRedTexture)      { UnloadTexture(m_redMonsterTexture); m_hasRedTexture    = false; }
@@ -137,7 +96,6 @@ Game::~Game() {
 }
 
 // ----------------------- update/draw -----------------------
-
 void Game::Update() {
     const float dt = GetFrameTime();
 
@@ -148,21 +106,14 @@ void Game::Update() {
     }
 }
 
-/**
- * @brief Handle Splash screen input to start the game.
- */
 void Game::UpdateSplash() {
-    if (m_input.HandleSplashInput()) {
+    if (m_input.HandleSplashInput()) {   // resets live + ResetRound()
         m_lives = kStartLives;
         m_score = 0;
         ResetRound();
     }
 }
 
-/**
- * @brief Tick non-inflating monsters so they continue to chase.
- * @param dt Delta time (seconds).
- */
 void Game::UpdateMonsters(float dt) {
     for (std::size_t i = 0; i < m_monsters.size(); ++i) {
         if ((int)i == m_inflatingIdx) continue;
@@ -171,9 +122,6 @@ void Game::UpdateMonsters(float dt) {
     }
 }
 
-/**
- * @brief Lose a life if any monster shares the player's tile.
- */
 void Game::CheckPlayerMonsterCollision() {
     for (const auto& m : m_monsters) {
         if (!m->IsDead() && m->X() == m_player.X() && m->Y() == m_player.Y()) {
@@ -183,10 +131,6 @@ void Game::CheckPlayerMonsterCollision() {
     }
 }
 
-/**
- * @brief Main gameplay loop (while Playing).
- * @param dt Delta time (seconds).
- */
 void Game::UpdatePlaying(float dt) {
     if (m_isInflating) {
         HandleInflation(dt);
@@ -195,15 +139,12 @@ void Game::UpdatePlaying(float dt) {
         HandleShootingAndHits(dt);
     }
 
-    UpdateMonsters(dt);
+    UpdateMonsters(dt);          
     UpdateFruit(dt);
     UpdateRocks(dt);
-    CheckPlayerMonsterCollision();
+    CheckPlayerMonsterCollision(); 
 }
 
-/**
- * @brief Handle restart on GameOver screen.
- */
 void Game::UpdateGameOver() {
     if (IsKeyPressed(KEY_R)) {
         m_lives = kStartLives;
@@ -212,21 +153,16 @@ void Game::UpdateGameOver() {
     }
 }
 
-/**
- * @brief Handle inflation progress/cancel/pop while the pump key is held.
- * @param dt Delta time (seconds).
- */
 void Game::HandleInflation(float dt) {
-    // Release pump: cancel inflation but linger rope visually
     if (!IsKeyDown(KEY_F)) {
         if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()){
             m_monsters[m_inflatingIdx]->CancelInflation();
 
-            const auto& mon = m_monsters[m_inflatingIdx];
+           const auto& mon = m_monsters[m_inflatingIdx];
             m_bullet.lastX = mon->X();
             m_bullet.lastY = mon->Y();
             m_bullet.ropeHold = m_bullet.ropeHoldMax;
-        }
+        } 
 
         m_isInflating = false;
         m_inflatingIdx = -1;
@@ -234,7 +170,6 @@ void Game::HandleInflation(float dt) {
         return;
     }
 
-    // Continue pumping target
     if (m_inflatingIdx >= 0 && m_inflatingIdx < (int)m_monsters.size()) {
         bool popped = m_monsters[m_inflatingIdx]->UpdateInflation(dt);
         if (popped) {
@@ -246,16 +181,13 @@ void Game::HandleInflation(float dt) {
             CheckWinAfterPop();
         }
     } else {
-        // Safety reset if index invalid
+        // safety reset
         m_isInflating = false;
         m_inflatingIdx = -1;
         m_bullet.active = false;
     }
 }
 
-/**
- * @brief If all monsters are gone after a pop, set win result and go to GameOver.
- */
 void Game::CheckWinAfterPop() {
     if (m_monsters.empty()) {
         m_state  = ScreenState::GameOver;
@@ -263,15 +195,13 @@ void Game::CheckWinAfterPop() {
     }
 }
 
-/**
- * @brief Move the player and award points on first-time dug tiles.
- */
 void Game::HandleMovementAndDigPoints() {
     const int prevX = m_player.X();
     const int prevY = m_player.Y();
 
     m_input.UpdateAndMove(m_player, m_grid);
 
+    // Award dig points when first visiting a dug tile
     if (m_player.X() != prevX || m_player.Y() != prevY) {
         const int cols = m_grid.Columns();
         const int idx = m_player.Y() * cols + m_player.X();
@@ -284,17 +214,13 @@ void Game::HandleMovementAndDigPoints() {
     }
 }
 
-/**
- * @brief Handle shooting and resolve hits; keep rope linger timing updated.
- * @param dt Delta time (seconds).
- */
 void Game::HandleShootingAndHits(float dt) {
     // Fire input
     if (!m_bullet.active && IsKeyPressed(KEY_F)) {
         m_bullet.Fire(m_player.X(), m_player.Y(), m_player.Facing());
     }
 
-    // Always update so ropeHold can decay even when inactive
+    // Always update so ropeHold, can decay even when inactive
     m_bullet.Update(m_grid, dt);
     if (!m_bullet.active || m_bullet.lastX < 0) return;
 
@@ -304,32 +230,26 @@ void Game::HandleShootingAndHits(float dt) {
         if (mon->IsDead()) continue;
 
         if (mon->X() == m_bullet.lastX && mon->Y() == m_bullet.lastY) {
+            // Start inflation, rope stays visible via DrawBullet() inflating branch
             mon->BeginInflation();
             m_isInflating      = true;
             m_inflatingIdx     = static_cast<int>(i);
-            m_bullet.active    = false;
-            m_inflateStartTime = GetTime();
+            m_bullet.active    = false;           
+            m_inflateStartTime = GetTime();    
             break;
         }
     }
 }
 
-/**
- * @brief True if the tile under (x,y) is earth or the map bottom (support).
- * @param x X tile.
- * @param y Y tile.
- */
+
+// earth beneath a tile means "supported"; ground counts as support
 bool Game::TileIsSupported(int x, int y) const {
     const int rows = m_grid.Rows();
     if (y + 1 >= rows) return true; // bottom of map = support
     return m_grid.Get(x, y + 1) == Cell::Earth;
 }
 
-/**
- * @brief Resolve crush at (rx, ry) for player or monsters.
- * @param rx Tile x.
- * @param ry Tile y.
- */
+// resolve crushes at a tile, player or monsters
 void Game::ResolveRockCrushAt(int rx, int ry) {
     if (m_player.X() == rx && m_player.Y() == ry) {
         LoseLife();
@@ -344,20 +264,17 @@ void Game::ResolveRockCrushAt(int rx, int ry) {
     }
 }
 
-/**
- * @brief Update rocks: detect support, shake, fall with crush, and remove smashed.
- * @param dt Delta time (seconds).
- */
 void Game::UpdateRocks(float dt) {
     const double now = GetTime();
 
     for (auto& r : m_rocks) {
         switch (r.state) {
         case RockState::Resting: {
+            // If player digs out the tile beneath, rock becomes unsupported and starts shaking
             const bool supported = TileIsSupported(r.x, r.y);
             if (!supported) {
                 r.state = RockState::Shaking;
-                r.shakeUntil = now + 0.5; // half-second warning
+                r.shakeUntil = now + 0.5; // half second warning
             }
             break;
         }
@@ -366,6 +283,7 @@ void Game::UpdateRocks(float dt) {
                 r.state = RockState::Resting;
                 break;
             }
+            // If timer elapses and still unsupported, start falling
             if (now >= r.shakeUntil) {
                 r.state = RockState::Falling;
                 r.fallAcc = 0.0f;
@@ -373,6 +291,7 @@ void Game::UpdateRocks(float dt) {
             break;
         }
         case RockState::Falling: {
+            // Accumulate vertical fall in tiles
             r.fallAcc += r.fallSpeedTilesPerSec * dt;
 
             while (r.fallAcc >= 1.0f) {
@@ -381,18 +300,21 @@ void Game::UpdateRocks(float dt) {
                 const int nx = r.x;
                 const int ny = r.y + 1;
 
-                // Stop on bounds or earth; smash at current tile
+                // If out of bounds or hits earth, it stops here and smashes
                 if (!m_grid.InBounds(nx, ny) || m_grid.Get(nx, ny) == Cell::Earth) {
                     r.state = RockState::Smashed;
+                    // Resolve crush at the last valid tile
                     ResolveRockCrushAt(r.x, r.y);
                     break;
                 }
 
-                // Fall one tile through tunnel space
+                // Move one tile down through tunnel space
                 r.y = ny;
 
-                // Crush anything in the tile entered
+                // Anything in the tile we just entered is crushed
                 ResolveRockCrushAt(r.x, r.y);
+                // If the player got crushed, LoseLife, already early-returns the frame;
+                // a falling rock can continue crushing monsters in this frame.
             }
             break;
         }
@@ -401,22 +323,16 @@ void Game::UpdateRocks(float dt) {
         }
     }
 
-    // Remove smashed rocks
+    // delete smashed rocks
     m_rocks.erase(std::remove_if(m_rocks.begin(), m_rocks.end(),
-        [](const Rock& r){ return r.state == RockState::Smashed; }),
-        m_rocks.end());
+    [](const Rock& r){ return r.state == RockState::Smashed; }),
+    m_rocks.end());
 }
 
-/**
- * @brief Delegate draw to Presenter/Renderer.
- */
 void Game::Draw() const noexcept {
     m_renderer.Draw(*this);
 }
 
-/**
- * @brief Reset a round (grid, player, monsters, rocks, visited, fruit schedule).
- */
 void Game::ResetRound()
 {
     //  State
@@ -430,20 +346,20 @@ void Game::ResetRound()
     m_isInflating = false;
     m_inflatingIdx = -1;
 
-    //  Rebuild the grid with the same size it already has
+    //  Rebuild the grid with the SAME size it already has
     const int cols = m_grid.Columns();
     const int rows = m_grid.Rows();
     m_grid = EarthGrid(cols, rows);
 
-    //  Place the player
+    //  Place the player 
     const int startRow = rows / 2;
     const int startCol = cols / 4;
     m_player = DigDug(startCol, startRow);
 
-    // Short starting tunnel for the player
+    // Short starting tunnel for the player 
     DigSpan(m_grid, startCol, startRow, true, 2);
 
-    //  Put ONE monster in the same tunnel as the player, far away
+    //  Put ONE monster in the SAME tunnel as the player, far away
     const int minGap = 8;
     const int sameX  = std::min(cols - 4, startCol + minGap);
 
@@ -482,13 +398,10 @@ void Game::ResetRound()
 
     //  Fruit scheduling continues across lives
     if (!m_fruitActive && m_nextFruitSpawnTime <= 0.0) {
-        m_nextFruitSpawnTime = GetTime() + 5.0;
+        m_nextFruitSpawnTime = GetTime() + 5.0; 
     }
 }
 
-/**
- * @brief Decrement life, update high score, and either reset or end the game.
- */
 void Game::LoseLife()
 {
     if (m_lives > 0) --m_lives;
@@ -500,13 +413,7 @@ void Game::LoseLife()
     }
     ResetRound();
 }
-
 // ----------------------- score / highscore -----------------------
-
-/**
- * @brief Add points and persist high score if improved.
- * @param pts Points to add (>=0).
- */
 void Game::AddScore(int pts)
 {
     m_score += pts;
@@ -515,10 +422,6 @@ void Game::AddScore(int pts)
         SaveHighScore();
     }
 }
-
-/**
- * @brief Load high score from disk (best-effort).
- */
 void Game::LoadHighScore()
 {
     std::ifstream in("highscore.txt");
@@ -530,22 +433,12 @@ void Game::LoadHighScore()
         m_highScore = 0;
     }
 }
-
-/**
- * @brief Save high score to disk (best-effort).
- */
 void Game::SaveHighScore() const
 {
     std::ofstream out("highscore.txt", std::ios::trunc);
     if (out) out << m_highScore;
 }
-
 // ----------------------- fruit logic -----------------------
-
-/**
- * @brief Step fruit spawn/despawn timers and resolve pick-ups.
- * @param dt Delta time (unused).
- */
 void Game::UpdateFruit(float)
 {
     const double now = GetTime();
@@ -554,41 +447,35 @@ void Game::UpdateFruit(float)
         m_fruitActive = true;
         m_fruitDespawnTime = now + FRUIT_VISIBLE_SECS;
     }
-    // Despawn after visible window
     if (m_fruitActive && now >= m_fruitDespawnTime) {
         m_fruitActive = false;
         ScheduleNextFruit(now);
     }
-    // Pick-up by player
     if (m_fruitActive && m_player.X() == m_fruitX && m_player.Y() == m_fruitY) {
         AddScore(POINT_FRUIT);
         m_fruitActive = false;
         ScheduleNextFruit(now);
     }
 }
-
-/**
- * @brief Randomize the next fruit spawn time after [min,max] seconds.
- * @param now Current time.
- */
 void Game::ScheduleNextFruit(double now)
 {
     int delay = GetRandomValue(FRUIT_RESPAWN_MIN_SEC, FRUIT_RESPAWN_MAX_SEC);
     m_nextFruitSpawnTime = now + (double)delay;
 }
 
-/**
- * @brief Spawn a handful of initial rocks on valid earth with earth beneath.
- */
+// place a handful of rocks on earth with earth beneath them
 void Game::SpawnInitialRocks() {
     m_rocks.clear();
 
+    // Place 4–6 rocks at spaced locations, ensuring earth beneath
     const int cols = m_grid.Columns();
     const int rows = m_grid.Rows();
 
     auto placeRock = [&](int rx, int ry) {
         if (!m_grid.InBounds(rx, ry)) return;
-        if (m_grid.Get(rx, ry) != Cell::Earth) return; // start embedded in earth
+        // Don’t place in tunnels, we want them embedded in earth initially
+        if (m_grid.Get(rx, ry) != Cell::Earth) return;
+        // Ensure there is earth below to start supported
         const bool hasFloor = (ry + 1 >= rows) || (m_grid.Get(rx, ry + 1) == Cell::Earth);
         if (!hasFloor) return;
         m_rocks.push_back(Rock{rx, ry, RockState::Resting, 0.0, 12.0f, 0.0f});
@@ -599,13 +486,10 @@ void Game::SpawnInitialRocks() {
     placeRock(cols / 2,  rows / 2 - 2);
     placeRock(cols / 4,  2*rows/3);
     placeRock(3*cols/4,  rows / 2);
+
 }
 
 // ----------------------- visited / digging -----------------------
-
-/**
- * @brief Initialize m_visited from the current tunnels so only new digs score.
- */
 void Game::InitVisitedFromGrid()
 {
     const int cols = m_grid.Columns();
