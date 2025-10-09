@@ -403,3 +403,21 @@ TEST_CASE("Projectile stops at grid bounds") {
     CHECK(p.x <= 4); // Within bounds
 }
 
+TEST_CASE("ChaserMonster plans path through tunnels") {
+    EarthGrid grid(12, 1);
+    for (int x = 0; x < 12; ++x) grid.Dig(x, 0);
+
+    ChaserMonster c(2, 0, 1.0f);
+    CHECK(c.X() == 2);
+    CHECK(c.Y() == 0);
+    
+    // Update should trigger path planning
+    c.Update(grid, 10, 0, 1.0f);
+    
+    // Monster should eventually move toward target
+    int startX = c.X();
+    for (int i = 0; i < 20; ++i) {
+        c.Update(grid, 10, 0, 0.5f);
+    }
+    CHECK(c.X() >= startX);
+}
