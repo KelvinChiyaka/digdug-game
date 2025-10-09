@@ -678,3 +678,40 @@ TEST_CASE("Inflating monster does not move") {
     // Should not have moved while inflating
     CHECK(monster.X() == startX);
 }
+
+// ==================== Boundary and Safety Tests ====================
+
+TEST_CASE("Grid bounds checking works for all edges") {
+    EarthGrid grid(5, 4);
+    
+    // Valid positions
+    CHECK(grid.InBounds(0, 0));
+    CHECK(grid.InBounds(4, 3));
+    CHECK(grid.InBounds(2, 2));
+    
+    // Invalid positions
+    CHECK_FALSE(grid.InBounds(-1, 0));
+    CHECK_FALSE(grid.InBounds(0, -1));
+    CHECK_FALSE(grid.InBounds(5, 0));
+    CHECK_FALSE(grid.InBounds(0, 4));
+    CHECK_FALSE(grid.InBounds(10, 10));
+}
+
+// ==================== Boundary and Safety Tests ====================
+
+TEST_CASE("Grid bounds checking works for all edges") {
+    EarthGrid grid(5, 4);
+    
+    // Valid positions
+    CHECK(grid.InBounds(0, 0));
+    CHECK(grid.InBounds(4, 3));
+    CHECK(grid.InBounds(2, 2));
+    
+    // Invalid positions
+    CHECK_FALSE(grid.InBounds(-1, 0));
+    CHECK_FALSE(grid.InBounds(0, -1));
+    CHECK_FALSE(grid.InBounds(5, 0));
+    CHECK_FALSE(grid.InBounds(0, 4));
+    CHECK_FALSE(grid.InBounds(10, 10));
+}
+
