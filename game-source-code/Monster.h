@@ -100,40 +100,10 @@ protected:
 
 private:
     // --- small helpers to keep Update() short & readable ---
-    /**
-     * @brief Decide if a new path is needed this frame.
-     * @param dt Delta time.
-     * @param targetX Current target x.
-     * @param targetY Current target y.
-     * @return true if a replan should occur.
-     */
     bool needsReplan(float dt, int targetX, int targetY) noexcept;
-    
-    /**
-     * @brief Clear and request a new plan from the child class.
-     * @param grid World grid.
-     * @param targetX Target x.
-     * @param targetY Target y.
-     */
-
     void rebuildPath(EarthGrid& grid, int targetX, int targetY) noexcept;
-    
-    /**
-     * @brief Check if (nx,ny) is a traversable tunnel tile.
-     */
-
     bool canStepToTunnel(const EarthGrid& grid, int nx, int ny) const noexcept;
-    
-    /**
-     * @brief Consume the next path tile (advance position by 1).
-     */
-
     void advanceOneStep(); // consume the next path tile
-    
-    /**
-     * @brief Kill immediately (used by Game for rock crush).
-     */
-    
     void KillInstant() noexcept { m_state = MState::Dead; }
     friend class Game; // allow Game to rock-crush monsters
 };

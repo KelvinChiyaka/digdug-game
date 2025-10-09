@@ -78,9 +78,9 @@ public:
     bool TryMove(Direction dir, EarthGrid& grid);
 
 private:
-    int m_x;                ///< Current tile x-position.
-    int m_y;                ///< Current tile y-position.
-    Direction m_facing;     ///< Player’s facing direction.
+    int m_x;
+    int m_y;              
+    Direction m_facing;  
 };
 
 #endif /* DIGDUG */

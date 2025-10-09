@@ -41,17 +41,17 @@ public:
     void Draw(const Game& game) const noexcept;
 
 private:
-    void DrawSplash(const Game& game)   const noexcept; ///< Splash help text.
-    void DrawWorld(const Game& game)    const noexcept; ///< Grid + entities + HUD.
-    void DrawGrid(const Game& game)     const noexcept; ///< Earth/tunnels background.
-    void DrawPlayer(const Game& game)   const noexcept;  ///< Player sprite/primitive.
-    void DrawMonsters(const Game& game) const noexcept; ///< Monsters with inflate effect.
-    void DrawBullet(const Game& game)   const noexcept;  ///< Harpoon rope/tip.
-    void DrawLives(const Game& game)    const noexcept; ///< Life icons.
-    void DrawScore(const Game& game)    const noexcept;  ///< Score/high score.
-    void DrawFruit(const Game& game)    const noexcept; ///< Bonus fruit.
-    void DrawRocks(const Game& game) const noexcept; ///< Rocks with shake/fall
-    void DrawGameOver(const Game& game) const noexcept; ///< Overlay banner on GameOver.
+    void DrawSplash(const Game& game)   const noexcept;
+    void DrawWorld(const Game& game)    const noexcept;
+    void DrawGrid(const Game& game)     const noexcept;
+    void DrawPlayer(const Game& game)   const noexcept;
+    void DrawMonsters(const Game& game) const noexcept;
+    void DrawBullet(const Game& game)   const noexcept;
+    void DrawLives(const Game& game)    const noexcept;
+    void DrawScore(const Game& game)    const noexcept;
+    void DrawFruit(const Game& game)    const noexcept; 
+    void DrawRocks(const Game& game) const noexcept;
+    void DrawGameOver(const Game& game) const noexcept; 
 };
 
 #endif /* RENDERER */

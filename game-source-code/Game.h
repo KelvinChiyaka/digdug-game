@@ -269,128 +269,68 @@ const std::vector<Rock>& Rocks() const noexcept { return m_rocks; }
 private:
 
  // -------- Round or life management -------
-
-    /**
-     * @brief Starts/Restarts a round (rebuild grid, respawn, re-seed visited).
-     */
     void ResetRound();  // Round or life
-
-    /**
-     * @brief Lose a life; ends the game if lives reach zero, otherwise resets round.
-     */
     void LoseLife();
 
     // -------- State-routed updates --------
+    void UpdateSplash();    
+    void UpdateGameOver();            
 
-    void UpdateSplash();                 ///< Handle Splash input -> start.
-    void UpdateGameOver();               ///< Handle restart on GameOver.
-
-    /**
-     * @brief Main gameplay update (Playing): movement, shooting, monsters, rocks, fruit, collisions.
-     * @param dt Delta time (seconds).
-     */
     void UpdatePlaying(float dt);
 
     // -------- Playing sub-steps --------
-
-    /**
-     * @brief Handle inflation progress/cancel/pop while the pump key is held.
-     * @param dt Delta time (seconds).
-     */
     void HandleInflation(float dt);
-
-    /**
-     * @brief Move the player by input and award dig points on first-time tiles.
-     */
     void HandleMovementAndDigPoints();
-
-    /**
-     * @brief Handle fire, advance projectile, and resolve monster hits.
-     * @param dt Delta time (seconds).
-     */
     void HandleShootingAndHits(float dt);
-
-    /**
-     * @brief If all monsters are gone after a pop, set result to Won and switch to GameOver.
-     */
     void CheckWinAfterPop();   // if all monsters gone -> win
-
-    /**
-     * @brief Update non-inflating monsters (pathfinding/chase).
-     * @param dt Delta time (seconds).
-     */
     void UpdateMonsters(float dt);
-
-    /**
-     * @brief If any monster shares the player's tile, lose a life.
-     */
     void CheckPlayerMonsterCollision();
 
     // -------- Inflation state -------- 
-    bool   m_isInflating = false;                   ///< True while pumping a specific monster.
-    int    m_inflatingIdx = -1;                     ///< Index into m_monsters of the pumped target.
-    double m_inflateStartTime = 0.0;                ///< Visual timing anchor for inflate animation.
-    float  m_timeToPopVis = 1.8f;                   ///< Visual duration to “pop” (seconds).
+    bool   m_isInflating = false;          
+    int    m_inflatingIdx = -1;                     
+    double m_inflateStartTime = 0.0;          
+    float  m_timeToPopVis = 1.8f;
 
     // -------- Lives --------
-    static constexpr int kStartLives = 3;           ///< Lives at start/new game.           
-    int m_lives = kStartLives;                      ///< Current remaining lives.
+    static constexpr int kStartLives = 3;        
+    int m_lives = kStartLives;                
 
     // -------- Score / High score --------
-    int  m_score = 0;                               ///< Current score.
-    int  m_highScore = 0;                           ///< Saved high score.
-    static constexpr int POINT_DIG   = 1;           ///< Points per new dug tile.
-    static constexpr int POINT_KILL  = 100;         ///< Points per monster kill.
-    static constexpr int POINT_FRUIT = 250;         ///< Points per fruit pick-up.
+    int  m_score = 0;              
+    int  m_highScore = 0;                      
+    static constexpr int POINT_DIG   = 1;         
+    static constexpr int POINT_KILL  = 100;        
+    static constexpr int POINT_FRUIT = 250;     
 
-    /**
-     * @brief Adds points and updates high score (persisting if needed).
-     * @param pts Points to add (>= 0).
-     */
     void AddScore(int pts);
-
-    /// @brief Load persistent high score from file.
     void LoadHighScore();
-
-    /// @brief Save persistent high score to file.
     void SaveHighScore() const;
 
     // -------- Visited tiles (scoring) --------
     std::vector<uint8_t> m_visited; 
-
-    /**
-     * @brief Initialize m_visited from the current dug tunnels so only new digs score.
-     */
     void InitVisitedFromGrid();
 
     // -------- Fruit timing --------
     Texture2D m_fruitTexture{}; bool m_hasFruitTexture = false;
-    bool   m_fruitActive = false;                               ///< Fruit currently visible.
-    int    m_fruitX = 0, m_fruitY = 0;                          ///< Fruit tile.
-    double m_fruitDespawnTime = 0.0;                            ///< Time point to hide fruit.
-    double m_nextFruitSpawnTime = 0.0;                          ///< Time point to spawn next fruit.
+    bool   m_fruitActive = false;                               
+    int    m_fruitX = 0, m_fruitY = 0;                          
+    double m_fruitDespawnTime = 0.0;                            
+    double m_nextFruitSpawnTime = 0.0;                          
 
-    /**
-     * @brief Step fruit spawn/despawn and resolve pick-up scoring.
-     * @param dt Delta time (seconds).
-     */
+
     void   UpdateFruit(float dt);
-
-    /**
-     * @brief Schedule next fruit spawn after a random delay.
-     * @param now Current time.
-     */
     void   ScheduleNextFruit(double now);
-    static constexpr double FRUIT_VISIBLE_SECS = 6.0;           ///< How long fruit stays visible.
-    static constexpr int    FRUIT_RESPAWN_MIN_SEC = 10;         ///< Minimum respawn delay (s).
-    static constexpr int    FRUIT_RESPAWN_MAX_SEC = 18;         ///< Maximum respawn delay (s).
+    static constexpr double FRUIT_VISIBLE_SECS = 6.0;           
+    static constexpr int    FRUIT_RESPAWN_MIN_SEC = 10;         
+    static constexpr int    FRUIT_RESPAWN_MAX_SEC = 18;         
 
    // -------- Core state --------
-    EarthGrid    m_grid;                                        ///< World grid of earth/tunnels.
-    DigDug       m_player;                                      ///< Player entity.
-    ScreenState  m_state  = ScreenState::Splash;                ///< Current screen.
-    GameResult   m_result = GameResult::None;                   ///< Outcome if GameOver.
-    InputHandler m_input;                                       ///< Input translation.
+    EarthGrid    m_grid; 
+    DigDug       m_player;                                      
+    ScreenState  m_state  = ScreenState::Splash;           
+    GameResult   m_result = GameResult::None;                   
+    InputHandler m_input;                                       
 
     // -------- Textures --------
     Texture2D m_playerTexture{};     bool m_hasPlayerTexture = false;
@@ -398,43 +338,20 @@ private:
     Texture2D m_redMonsterTexture{}; bool m_hasRedTexture    = false;
 
     // -------- Enemies --------
-    std::vector<std::unique_ptr<Monster>> m_monsters;           ///< Polymorphic monsters.
+    std::vector<std::unique_ptr<Monster>> m_monsters; 
     
     // -------- Rocks --------
     Texture2D m_rockTexture{};  bool m_hasRockTexture = false;
     std::vector<Rock> m_rocks;
 
-    /**
-     * @brief Update all rocks: detect support, shake, fall, and smash.
-     * @param dt Delta time (seconds).
-     */
     void UpdateRocks(float dt);
-
-    /**
-     * @brief True if the tile under (x,y) is earth or the bottom boundary.
-     * @param x Rock x tile.
-     * @param y Rock y tile.
-     * @return Whether the rock is supported.
-     */
     bool TileIsSupported(int x, int y) const;  
-
-    /**
-     * @brief Spawn a handful of initial rocks at valid earth tiles.
-     */
     void SpawnInitialRocks();      
-    
-    /**
-     * @brief Resolve player/monster crush at tile (rx, ry).
-     * @param rx Tile x.
-     * @param ry Tile y.
-     */
     void ResolveRockCrushAt(int rx, int ry);  
 
     // -------- Projectile --------
-    Projectile m_bullet;         ///< Harpoon projectile state.
-
-    // -------- Presentation --------
-    Renderer m_renderer;         ///< Draws via read-only getters.
+    Projectile m_bullet;
+    Renderer m_renderer;
 
 };
 

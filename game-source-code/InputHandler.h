@@ -52,12 +52,6 @@ private:
 
     bool m_hasHold = false;
     Direction m_holdDir = Direction::Right;
-
-    /**
-     * @brief Reads the currently held direction, if any.
-     * @param[out] outDir Receives the held direction.
-     * @return true if any arrow key is held.
-     */
     bool GetHeldDirection(Direction &outDir) const;
 };
 

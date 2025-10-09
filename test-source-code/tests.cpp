@@ -12,7 +12,7 @@
 
 #include "raylib-cpp.hpp"
 
-// Single Raylib instance for all tests
+// Raylib instance for all tests
 struct RaylibGuard {
     RaylibGuard() {
         SetTraceLogLevel(LOG_NONE);
