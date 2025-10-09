@@ -3,7 +3,6 @@
 #include "EarthGrid.h"
 #include "DigDug.h"
 #include "Direction.h"
-#include "raylib-cpp.hpp"
 #include "GameConstants.h"
 #include "Projectile.h"
 #include "Monster.h"
@@ -12,8 +11,11 @@
 #include <cstdio>
 
 #include "raylib-cpp.hpp"
+
+// Single Raylib instance for all tests
 struct RaylibGuard {
     RaylibGuard() {
+        SetTraceLogLevel(LOG_NONE);
         SetConfigFlags(FLAG_WINDOW_HIDDEN);
         InitWindow(16, 16, "tests");
     }
@@ -21,9 +23,13 @@ struct RaylibGuard {
 };
 static RaylibGuard __raylib_guard;
 
+// Expose protected/private members for testing
+#define protected public
 #define private public
 #include "Game.h"
 #undef private
+#undef protected
+
 
 TEST_CASE("EarthGrid initializes with correct dimensions and default cells") {
     EarthGrid grid(5, 4);
@@ -316,5 +322,84 @@ TEST_CASE("Fruit spawns when scheduled, despawns after time, and grants bonus on
     g.UpdateFruit(0.0f);
     CHECK_FALSE(g.m_fruitActive);
     CHECK(g.m_score >= Game::POINT_FRUIT);
+}
+
+// ==================== Projectile Tests ====================
+
+TEST_CASE("Projectile Fire initializes state correctly") {
+    Projectile p;
+    p.Fire(3, 4, Direction::Right);
+    
+    CHECK(p.active);
+    CHECK(p.x == 3);
+    CHECK(p.y == 4);
+    CHECK(p.dir == Direction::Right);
+    CHECK(p.traveled == 0);
+    CHECK(p.acc == 0.0f);
+}
+
+TEST_CASE("Projectile travels through tunnels") {
+    EarthGrid grid(10, 1);
+    for (int x = 0; x < 10; ++x) grid.Dig(x, 0);
+    
+    Projectile p;
+    p.Fire(0, 0, Direction::Right);
+    
+    // Update to allow travel
+    for (int i = 0; i < 10; ++i) {
+        p.Update(grid, 0.1f);
+    }
+    
+    CHECK(p.x > 0); // Should have moved
+    CHECK(p.traveled > 0);
+}
+
+TEST_CASE("Projectile stops at earth boundary") {
+    EarthGrid grid(5, 1);
+    grid.Dig(0, 0);
+    grid.Dig(1, 0);
+    // (2,0) is earth
+    
+    Projectile p;
+    p.Fire(0, 0, Direction::Right);
+    
+    for (int i = 0; i < 20; ++i) {
+        p.Update(grid, 0.1f);
+    }
+    
+    CHECK_FALSE(p.active); // Should have stopped
+    CHECK(p.x <= 1); // Stopped before earth
+}
+
+TEST_CASE("Projectile stops at max range") {
+    EarthGrid grid(20, 1);
+    for (int x = 0; x < 20; ++x) grid.Dig(x, 0);
+    
+    Projectile p;
+    p.maxRangeTiles = 5;
+    p.Fire(0, 0, Direction::Right);
+    
+    // Update enough to exceed range
+    for (int i = 0; i < 50; ++i) {
+        p.Update(grid, 0.1f);
+    }
+    
+    CHECK_FALSE(p.active);
+    CHECK(p.traveled == 5);
+}
+
+TEST_CASE("Projectile stops at grid bounds") {
+    EarthGrid grid(5, 1);
+    for (int x = 0; x < 5; ++x) grid.Dig(x, 0);
+    
+    Projectile p;
+    p.Fire(3, 0, Direction::Right);
+    
+    for (int i = 0; i < 20; ++i) {
+        p.Update(grid, 0.1f);
+    }
+    
+    CHECK_FALSE(p.active);
+    CHECK(p.x <= 4); // Within bounds
 }
 
