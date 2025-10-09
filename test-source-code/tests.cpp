@@ -422,4 +422,89 @@ TEST_CASE("ChaserMonster plans path through tunnels") {
     CHECK(c.X() >= startX);
 }
 
-// ==================== End of Tests ====================
+
+// ==================== Rock Physics Tests ====================
+
+TEST_CASE("Rock remains resting when supported by earth") {
+    Game g;
+    g.m_rocks.clear();
+    
+    // Create a rock at (5, 5) with earth below it
+    Rock r;
+    r.x = 5;
+    r.y = 5;
+    r.state = RockState::Resting;
+    g.m_rocks.push_back(r);
+    
+    // Ensure earth is below (don't dig)
+    CHECK(g.m_grid.Get(5, 6) == Cell::Earth);
+    
+    // Update rocks
+    g.UpdateRocks(0.1f);
+    
+    // Rock should still be resting
+    CHECK(g.m_rocks[0].state == RockState::Resting);
+}
+
+TEST_CASE("Rock transitions to shaking when support is removed") {
+    Game g;
+    g.m_rocks.clear();
+    
+    // Create grid and dig a tunnel below rock position
+    const int rockX = 5, rockY = 5;
+    
+    // Place rock
+    Rock r;
+    r.x = rockX;
+    r.y = rockY;
+    r.state = RockState::Resting;
+    g.m_rocks.push_back(r);
+    
+    // Dig away support (tile below rock)
+    g.m_grid.Dig(rockX, rockY + 1);
+    
+    // Update rocks - should detect no support
+    g.UpdateRocks(0.1f);
+    
+    // Rock should now be shaking
+    CHECK(g.m_rocks[0].state == RockState::Shaking);
+}
+
+TEST_CASE("Falling rock moves downward through tunnel") {
+    Game g;
+    g.m_rocks.clear();
+    
+    const int rockX = 5, rockY = 3;
+    
+    // Create vertical tunnel
+    for (int y = 3; y < 10; ++y) {
+        g.m_grid.Dig(rockX, y);
+    }
+    
+    // Create falling rock
+    Rock r;
+    r.x = rockX;
+    r.y = rockY;
+    r.state = RockState::Falling;
+    r.fallSpeedTilesPerSec = 10.0f;
+    r.fallAcc = 0.0f;
+    g.m_rocks.push_back(r);
+    
+    int startY = r.y;
+    
+    // Update several times
+    for (int i = 0; i < 10; ++i) {
+        g.UpdateRocks(0.2f);
+        if (g.m_rocks.empty()) break;
+    }
+    
+    // Rock should have moved down or been removed (smashed)
+    if (!g.m_rocks.empty()) {
+        CHECK(g.m_rocks[0].y > startY);
+    } else {
+        // Rock smashed at bottom - that's also valid
+        CHECK(true);
+    }
+}
+
+
