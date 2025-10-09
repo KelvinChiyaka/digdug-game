@@ -421,3 +421,5 @@ TEST_CASE("ChaserMonster plans path through tunnels") {
     }
     CHECK(c.X() >= startX);
 }
+
+// ==================== End of Tests ====================

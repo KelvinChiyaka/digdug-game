@@ -1,7 +1,3 @@
-/**
- * @file InputHandler.cpp
- * @brief Implements keyboard polling and repeated movement.
- */
 #include "InputHandler.h"
 #include "raylib-cpp.hpp"
 

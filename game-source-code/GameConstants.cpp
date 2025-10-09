@@ -1,8 +1,3 @@
-/**
- * @file GameConstants.cpp
- * @brief Definitions for global game constants.
- */
-
 #include "GameConstants.h"
 
 namespace GameConstants {

@@ -1,16 +1,7 @@
-/**
- * @file Projectile.cpp
- * @brief Implements the harpoon movement with range limiting and rope linger.
- */
+
 #include "Projectile.h"
 #include "EarthGrid.h"
 
-/**
- * @brief Convert a Direction to a (dx,dy) step.
- * @param d Direction to convert.
- * @param[out] dx Receives delta X.
- * @param[out] dy Receives delta Y.
- */
 static inline void StepDir(Direction d, int& dx, int& dy) {
     dx = 0; dy = 0;
     switch (d) {
