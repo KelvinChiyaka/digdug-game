@@ -543,7 +543,8 @@ TEST_CASE("Rock crushes player on collision") {
     g.m_state = ScreenState::Playing;
     
     const int posX = 5, posY = 6;
-
+    
+    // Position player
     g.m_player = DigDug(posX, posY);
     g.m_player.PlaceOn(g.m_grid);
     
@@ -562,11 +563,13 @@ TEST_CASE("Rock crushes player on collision") {
     g.m_grid.Dig(posX, posY - 1);
     
     int livesBeforeCrush = g.m_lives;
-
+    
+    // Update rock until it falls on player
     for (int i = 0; i < 20; ++i) {
         g.UpdateRocks(0.1f);
     }
-
+    
+    // Player should have lost a life
     CHECK(g.m_lives < livesBeforeCrush);
 }
 
@@ -606,4 +609,72 @@ TEST_CASE("Rock crushes monster and awards points") {
     CHECK(g.m_score > scoreBeforeCrush);
 }
 
+// ==================== InputHandler Tests ====================
 
+TEST_CASE("Player moves correctly in all four directions") {
+    EarthGrid grid(10, 10);
+    DigDug player(5, 5);
+    player.PlaceOn(grid);
+    
+    // Test Right
+    bool moved = player.TryMove(Direction::Right, grid);
+    CHECK(moved);
+    CHECK(player.X() == 6);
+    CHECK(player.Y() == 5);
+    CHECK(player.Facing() == Direction::Right);
+    
+    // Test Down
+    moved = player.TryMove(Direction::Down, grid);
+    CHECK(moved);
+    CHECK(player.X() == 6);
+    CHECK(player.Y() == 6);
+    CHECK(player.Facing() == Direction::Down);
+    
+    // Test Left
+    moved = player.TryMove(Direction::Left, grid);
+    CHECK(moved);
+    CHECK(player.X() == 5);
+    CHECK(player.Facing() == Direction::Left);
+    
+    // Test Up
+    moved = player.TryMove(Direction::Up, grid);
+    CHECK(moved);
+    CHECK(player.Y() == 5);
+    CHECK(player.Facing() == Direction::Up);
+}
+
+TEST_CASE("Player facing direction updates even on failed move") {
+    EarthGrid grid(5, 5);
+    DigDug player(0, 0);
+    player.PlaceOn(grid);
+    
+    Direction originalFacing = player.Facing();
+    
+    // Try to move out of bounds
+    bool moved = player.TryMove(Direction::Left, grid);
+    
+    CHECK_FALSE(moved);
+    CHECK(player.X() == 0); // Position unchanged
+    CHECK(player.Facing() == Direction::Left); // But facing updated
+}
+
+// ==================== Additional Monster Tests ====================
+
+
+TEST_CASE("Inflating monster does not move") {
+    EarthGrid grid(10, 1);
+    for (int x = 0; x < 10; ++x) grid.Dig(x, 0);
+    
+    ChaserMonster monster(2, 0, 5.0f);
+    monster.BeginInflation();
+    
+    int startX = monster.X();
+    
+    // Try to update
+    for (int i = 0; i < 5; ++i) {
+        monster.Update(grid, 8, 0, 0.2f);
+    }
+    
+    // Should not have moved while inflating
+    CHECK(monster.X() == startX);
+}
